@@ -45,3 +45,9 @@ Docker/Compose files were inspected but not executed because Docker is not insta
 The session archive adds four analytics unit tests (17 unit/recovery tests total) and one integration check group (17 total), including history pagination, period/mode/type filters, owned details, comparisons, guest denial, and private-access rejection. `validation/sessions-integration-output.txt` records the new integration run.
 
 The expanded browser suite now has nine check groups. It finishes a real practice race, follows View saved session, reloads the page, selects two saved runs, filters practice sessions, and verifies the authenticated Sessions page at 360 px. See `validation/sessions-desktop.png`, `validation/sessions-mobile.png`, and `validation/browser-result.json`. The earlier fresh-install and load reports refer to the foundation build; race transport and persistence are unchanged by this read-only analytics feature.
+
+## Hosted release verification
+
+The live Vercel frontend connected to the Render backend over WebSockets in two independent browser sessions. Both racers joined one room, received the same passage, finished, and retrieved their saved Sessions records under the same race ID. The hosted health endpoint reported MongoDB connected.
+
+A separate hosted API smoke test covered registration, login, guest access, private room creation, all four passage modes, replay, profile stats and session comparison. A normal account received `403` on admin endpoints. Admin moderation success cases were exercised in the local integration suite.
