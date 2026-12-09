@@ -77,6 +77,10 @@ The clock offset also tolerates a client wall clock being wrong. Relative key ti
 
 Local input never waits for a socket acknowledgement. An incorrect character blocks advancement until Backspace removes it. Further blocked character attempts still count against accuracy on both sides. Input batches carry monotonic sequence numbers. Duplicates are ignored; a recovery window buffers future sequences. A missing sequence waits up to two seconds, then adds `SEQ_GAP` and resumes from the available sequence. Timestamp regressions/future timestamps add a hard clock plausibility signal. Reconnected clients resume at the accepted next sequence.
 
+### Car motion and race authority
+
+The browser starts animating your car from locally accepted keystrokes. Short animation steps add together when you type quickly and finish easing out within about 2.5 seconds of the last key. The visual position settles at the distance from accepted local input. Competitor positions and finish order follow the server’s race events.
+
 ## Scoring
 
 For `m = elapsedMs / 60000`:

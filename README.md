@@ -4,6 +4,8 @@ TypeRace turns a shared typing passage into a live car race. Up to eight players
 
 ## Race modes
 
+See the [player guide](GAME_RULES.md) for typing controls, race limits, reconnecting and leaderboard eligibility.
+
 - **Quick race** joins a public room as a guest or a signed-in racer. Everyone types the same passage after a shared countdown.
 - **Private room** lets a signed-in host create a room, share its six-character code and start the race.
 - **Solo practice** offers sprints and 3- or 5-minute Endurance runs. Endurance takes drivers along a curved highway, over a river bridge and into downtown. Practice can use a recorded ghost when one is available.

@@ -8,7 +8,7 @@ Install from the project root with `npm ci`. Run `npm run dev --workspace fronte
 
 Use `.env.example` for a separately hosted backend. Never put database credentials or signing secrets in a `VITE_` variable: those values become public frontend code.
 
-See the root docs for ownership, contracts, browser checks, and setup.
+See `docs/API.md` and the root README for contracts, checks and setup.
 
 ## Deploy the frontend
 
