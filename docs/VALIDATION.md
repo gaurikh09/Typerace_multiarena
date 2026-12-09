@@ -46,6 +46,10 @@ The session archive adds four analytics unit tests (17 unit/recovery tests total
 
 The expanded browser suite now has nine check groups. It finishes a real practice race, follows View saved session, reloads the page, selects two saved runs, filters practice sessions, and verifies the authenticated Sessions page at 360 px. See `validation/sessions-desktop.png`, `validation/sessions-mobile.png`, and `validation/browser-result.json`. The earlier fresh-install and load reports refer to the foundation build; race transport and persistence are unchanged by this read-only analytics feature.
 
+## Public race results regression check
+
+The integration suite requests the public race result during the countdown and expects HTTP `404`. After both racers finish, it requests the same race ID and checks that its results were persisted. This covers the results boundary separately from the Socket.IO check that keeps the passage hidden before the start.
+
 ## Hosted release verification
 
 The live Vercel frontend connected to the Render backend over WebSockets in two independent browser sessions. Both racers joined one room, received the same passage, finished, and retrieved their saved Sessions records under the same race ID. The hosted health endpoint reported MongoDB connected.
