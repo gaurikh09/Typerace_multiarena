@@ -20,17 +20,17 @@ List responses use `{items,page,limit,total,totalPages}`. `page` defaults to 1; 
 | GET    | `/rooms/:code`              | Session                                    | Current private/public room snapshot                               |
 | GET    | `/texts`                    | Registered                                 | Approved text metadata; optional `mode` filter; no body disclosure |
 | POST   | `/texts`                    | Registered                                 | `{body,mode,difficulty,source}` → PENDING text                     |
-| GET    | `/races/:id`                | Public                                     | Persisted race and participant result table                        |
+| GET | `/races/:id` | Public | Finished race and participant results. An active or missing race returns `404`. |
 | GET    | `/races/:id/replay/:userId` | Owner / admin / registered best-run viewer | `{text,keys,checksum}`                                             |
 | GET    | `/users/:username/stats`    | Public                                     | `{user,stats,trend,history}`                                       |
 | GET    | `/users/me/weak-keys`       | Registered                                 | Map of key → `{presses,errors}`                                    |
-| GET    | `/leaderboard`              | Public                                     | List plus qualification note; `period=daily                        | weekly      | all-time`, optional `mode` |
+| GET | `/leaderboard` | Public | Ranked list and qualification. `period` is `daily`, `weekly`, or `all-time`. optional `mode` |
 | GET    | `/admin/metrics`            | Admin                                      | Online sockets, room snapshots, open flags, pending texts          |
 | GET    | `/admin/texts`              | Admin                                      | Catalog list; optional `status`                                    |
 | POST   | `/admin/texts`              | Admin                                      | Create an ACTIVE text                                              |
 | PATCH  | `/admin/texts/:id`          | Admin                                      | Edit body/mode/difficulty/source/status                            |
 | GET    | `/admin/flags`              | Admin                                      | Review queue and resolved flags                                    |
-| PATCH  | `/admin/flags/:id`          | Admin                                      | `{status:CONFIRMED                                                 | DISMISSED}` |
+| PATCH | `/admin/flags/:id` | Admin | Set `status` to `CONFIRMED` or `DISMISSED` |
 | GET    | `/admin/users`              | Admin                                      | Account list                                                       |
 | PATCH  | `/admin/users/:id`          | Admin                                      | `{isBanned:boolean}`; self-ban prohibited                          |
 
@@ -49,9 +49,9 @@ Every client-request event accepts a callback. Success is `{success:true,data}`;
 | Client → server | `room:start`     | `{}` → registered host starts waiting room                                                                                                |
 | Client → server | `room:settings`  | `{mode}` → registered host changes waiting room                                                                                           |
 | Client → server | `room:kick`      | `{userId}` → host removes another waiting racer                                                                                           |
-| Client → server | `practice:start` | `{mode,textId?,ghost:none                                                                                                                 | personal | top}` → new one-player room   |
+| Client → server | `practice:start` | Registered racer sends `{mode,textId?,ghost?,enduranceMinutes?}`. Ghost values are `none`, `personal`, and `top`. |
 | Client → server | `race:keys`      | `{raceId,seq,keys:[{k,t}]}` → accepted next sequence; `k` is a character or `Backspace`, `t` is relative server-synchronized milliseconds |
-| Client → server | `race:signal`    | `{type:paste                                                                                                                              | blur     | focus}` → anti-cheat evidence |
+| Client → server | `race:signal` | Send `{type}` with `paste`, `blur`, or `focus`. |
 | Server → client | `room:state`     | `{code,type,hostId,mode,maxPlayers,status,startAt,raceId,players,resetAt}`; no selected text body during countdown                        |
 | Server → client | `race:start`     | `{raceId,text,textId,startAt,durationMs?,ghost?}`; reconnect also includes `{restoredKeys,nextSeq}`                                                   |
 | Server → client | `race:progress`  | `{serverNow,players:[{userId,pos,wpm,done,connected,place,dnf}]}` at 10 Hz                                                                |
