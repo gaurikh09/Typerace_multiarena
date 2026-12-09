@@ -50,7 +50,11 @@ export function WpmChart({ data }) {
               <stop offset="95%" stopColor="var(--accent)" stopOpacity={0} />
             </linearGradient>
           </defs>
-          <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
+          <CartesianGrid
+            stroke="var(--border)"
+            strokeDasharray="3 3"
+            vertical={false}
+          />
           <XAxis
             dataKey="t"
             tickFormatter={(t) => Math.round(t / 1000) + 's'}
@@ -264,7 +268,9 @@ export default function Results({ results, self, resetSeconds, practice, onAgain
                 <td className="numeric">{number(p.netWpm)}</td>
                 <td className="numeric">{number(p.acc)}%</td>
                 <td>
-                  <span className={p.flagged ? 'badge danger' : p.dnf ? 'badge' : 'badge verified'}>
+                  <span
+              className={p.flagged ? 'badge danger' : p.dnf ? 'badge' : 'badge verified'}
+            >
                     {p.dnf ? 'DNF' : p.flagged ? 'In review' : 'Verified'}
                   </span>
                 </td>
