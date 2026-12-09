@@ -97,6 +97,7 @@ try {
   assert.equal(countdown.status, 'COUNTDOWN');
   assert.equal(countdown.text, undefined);
   assert.ok(countdown.startAt > Date.now());
+  await h.api('/races/' + countdown.raceId, { status: 404 });
   await assert.rejects(
     send(s1, 'race:keys', { raceId: countdown.raceId, seq: 0, keys: [{ k: 'x', t: 0 }] }),
     /no longer accepting/,
