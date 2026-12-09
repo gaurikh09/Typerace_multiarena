@@ -1,0 +1,38 @@
+{
+  "name": "typerace-multiarena",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "frontend",
+    "backend"
+  ],
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "npm run build -w frontend",
+    "start": "npm start -w backend",
+    "seed": "npm run seed -w backend",
+    "test": "node --test backend/test/*.test.js",
+    "test:integration": "node scripts/integration.mjs",
+    "test:load": "node scripts/load.mjs",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "check": "node scripts/check.mjs",
+    "test:browser": "node scripts/browser.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.0",
+    "@playwright/test": "^1.56.1",
+    "eslint": "^9.39.0",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "globals": "^16.5.0",
+    "prettier": "^3.6.2"
+  },
+  "overrides": {
+    "ws": "^8.23.0"
+  },
+  "engines": {
+    "node": ">=22.13.0",
+    "npm": ">=10"
+  }
+}

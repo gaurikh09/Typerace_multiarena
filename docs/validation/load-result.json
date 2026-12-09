@@ -1,0 +1,12 @@
+{
+  "date": "2026-12-09T09:53:19.426Z",
+  "racers": 50,
+  "rooms": 7,
+  "finished": 50,
+  "errors": 0,
+  "progressSamples": 2650,
+  "progressP50Ms": 63,
+  "progressP95Ms": 111,
+  "ackP95Ms": 8,
+  "elapsedSeconds": 17
+}
