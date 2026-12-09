@@ -9,9 +9,9 @@ TypeRace turns a shared typing passage into a live car race. Up to eight players
 | Game · Vercel | [Play TypeRace](https://p3-six-kohl.vercel.app/) |
 | API · Render | [Health check](https://typerace-p3-api.onrender.com/api/v1/health) |
 | Deployed source | [gaurikh09/p3](https://github.com/gaurikh09/p3) |
-| API reference | [REST routes and Socket.IO events](https://github.com/gaurikh09/p3/blob/main/docs/API.md) |
+| API reference | [REST routes and Socket.IO events](docs/API.md) |
 
-This is the team repository. The full source behind the current live deployment is in the linked `p3` repository.
+This repository contains the team’s source. The live Vercel and Render deployments build from the linked `p3` repository.
 
 ## Race modes
 
@@ -37,11 +37,11 @@ The Vercel Production setting `VITE_API_URL` points to the public Render origin.
 
 ## Run locally
 
-Use Node.js **22.13+** and npm **10+**. From a full checkout of the deployed source:
+Use Node.js **22.13+** and npm **10+**. Clone the team repository and run the development launcher from the root:
 
 ~~~sh
-git clone https://github.com/gaurikh09/p3.git
-cd p3
+git clone https://github.com/gaurikh09/Typerace_multiarena.git
+cd Typerace_multiarena
 npm ci
 npm run dev
 ~~~
