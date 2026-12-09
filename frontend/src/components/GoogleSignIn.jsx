@@ -24,16 +24,24 @@ function loadGoogle() {
   return googleScript;
 }
 
-export default function GoogleSignIn({ disabled }) {
-  const { saveSession, setAuthMode, toast } = useApp();
+export const googleSignInAvailable = Boolean(clientId);
+
+export default function GoogleSignIn({ disabled, linkToken }) {
+  const { session, saveSession, setAuthMode, toast } = useApp();
   const button = useRef(null);
   const onSignIn = useRef(null);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
-  onSignIn.current = (session) => {
-    saveSession(session);
+  onSignIn.current = (data) => {
+    if (linkToken) {
+      if (session?.token !== linkToken) return;
+      saveSession({ ...session, user: data });
+      toast('Google is linked to your TypeRace account.');
+      return;
+    }
+    saveSession(data);
     setAuthMode(null);
-    toast('Welcome to the grid, ' + session.user.username + '.');
+    toast('Welcome to the grid, ' + data.user.username + '.');
   };
 
   useEffect(() => {
@@ -41,6 +49,7 @@ export default function GoogleSignIn({ disabled }) {
     const target = button.current;
     let active = true;
     let submitted = false;
+    let observer;
     Promise.all([loadGoogle(), api('/auth/google/challenge', { method: 'POST', body: {} })])
       .then(([google, { nonce }]) => {
         if (!active) return;
@@ -51,41 +60,63 @@ export default function GoogleSignIn({ disabled }) {
             if (!active || submitted) return;
             submitted = true;
             try {
-              const session = await api('/auth/google', { method: 'POST', body: { credential } });
-              if (active) onSignIn.current(session);
+              const result = await api(linkToken ? '/auth/google/link' : '/auth/google', {
+                method: 'POST',
+                token: linkToken,
+                body: { credential },
+              });
+              if (active) onSignIn.current(result);
             } catch (problem) {
-              if (active) setError(problem.message);
+              if (!active) return;
+              setError(problem.message);
             }
           },
         });
-        google.renderButton(target, { theme: 'outline', size: 'large', text: 'continue_with' });
+        let renderedWidth = 0;
+        const render = () => {
+          const width = Math.min(400, Math.floor(target.clientWidth));
+          if (!width || width === renderedWidth) return;
+          renderedWidth = width;
+          target.replaceChildren();
+          google.renderButton(target, {
+            type: 'standard',
+            theme: 'outline',
+            size: 'large',
+            shape: 'rectangular',
+            text: 'continue_with',
+            logo_alignment: 'center',
+            width,
+          });
+        };
+        observer = new ResizeObserver(render);
+        observer.observe(target);
+        render();
       })
       .catch((problem) => {
         if (active) setError(problem.message);
       });
     return () => {
       active = false;
+      observer?.disconnect();
       target.replaceChildren();
     };
-  }, [attempt, disabled]);
+  }, [attempt, disabled, linkToken]);
+
+  function restart() {
+    setError('');
+    setAttempt((current) => current + 1);
+  }
 
   if (!clientId) return null;
   return (
-    <div className="guest-entry-btn">
-      <div ref={button} hidden={!!error || disabled} />
+    <div className="google-sign-in">
+      <div className="google-button-slot" ref={button} hidden={!!error || disabled} />
       {error && (
         <>
           <p className="form-error" role="alert">
             {error}
           </p>
-          <button
-            type="button"
-            className="button outline full"
-            onClick={() => {
-              setError('');
-              setAttempt((current) => current + 1);
-            }}
-          >
+          <button type="button" className="button outline full" onClick={restart}>
             Retry Google sign-in
           </button>
         </>

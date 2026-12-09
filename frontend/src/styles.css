@@ -4239,6 +4239,23 @@ body {
   margin-top: 10px;
 }
 
+.google-sign-in {
+  margin-top: 12px;
+}
+
+.google-button-slot {
+  width: 100%;
+}
+
+.google-button-slot:not([hidden]) {
+  display: grid;
+  justify-items: center;
+}
+
+.google-account-setting {
+  margin: 14px 0;
+}
+
 .livery-options {
   display: flex;
   gap: 10px;

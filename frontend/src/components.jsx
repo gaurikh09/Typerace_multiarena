@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { useApp, api, modeLabels } from './lib.jsx';
 import { CAR_LIVERIES } from './utils/ranks.js';
-import GoogleSignIn from './components/GoogleSignIn.jsx';
+import GoogleSignIn, { googleSignInAvailable } from './components/GoogleSignIn.jsx';
 export function Brand() {
   return (
     <Link to="/" className="brand" aria-label="TypeRace home">
@@ -360,10 +360,31 @@ function AuthModal() {
 }
 function SettingsModal({ close }) {
   const { settings, updateSettings, session, logout } = useApp();
+  const [connectingGoogle, setConnectingGoogle] = useState(false);
   return (
     <Dialog title="Preferences" close={close}>
       <div className="eyebrow">COCKPIT & GRAPHICS TUNING</div>
       <h2>Race configuration.</h2>
+      {googleSignInAvailable && session && session.user.role !== 'GUEST' && (
+        <section className="google-account-setting" aria-label="Google sign-in">
+          {session.user.googleLinked ? (
+            <p role="status">Google account linked</p>
+          ) : connectingGoogle ? (
+            <>
+              <p>Choose the Google account with the same email as your TypeRace account.</p>
+              <GoogleSignIn linkToken={session.token} />
+            </>
+          ) : (
+            <button
+              type="button"
+              className="button outline full"
+              onClick={() => setConnectingGoogle(true)}
+            >
+              Link Google account
+            </button>
+          )}
+        </section>
+      )}
       <label>Theme</label>
       <div className="theme-options">
         {[
