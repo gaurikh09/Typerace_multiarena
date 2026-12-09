@@ -4256,6 +4256,12 @@ body {
   margin: 14px 0;
 }
 
+.google-privacy-link {
+  display: block;
+  text-align: center;
+  margin-top: 10px;
+}
+
 .livery-options {
   display: flex;
   gap: 10px;

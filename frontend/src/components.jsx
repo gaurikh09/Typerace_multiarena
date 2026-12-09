@@ -100,6 +100,7 @@ export function Shell({ children }) {
           <Link to="/texts/submit">
             Contribute a text <ArrowUpRight size={13} />
           </Link>
+          <Link to="/privacy">Privacy</Link>
         </div>
       </footer>
       {notice && (
@@ -342,6 +343,13 @@ function AuthModal() {
         Quick Race as Guest (no account needed)
       </button>
       <GoogleSignIn disabled={busy} />
+      <Link
+        className="text-button google-privacy-link"
+        to="/privacy"
+        onClick={() => setAuthMode(null)}
+      >
+        How TypeRace handles sign-in data
+      </Link>
       <p className="auth-switch">
         {authMode === 'login' ? 'New to the paddock?' : 'Already have an account?'}{' '}
         <button

@@ -56,6 +56,45 @@ createRoot(document.getElementById('root')).render(
             >
               <Routes>
                 <Route path="/" element={<Home />} />
+                <Route
+                  path="/privacy"
+                  element={
+                    <div className="page">
+                      <article className="panel setup-panel">
+                        <h1>TypeRace privacy policy</h1>
+                        <h2>Google sign-in</h2>
+                        <p>
+                          When you continue with Google, Google sends TypeRace an identity token
+                          with basic account information. TypeRace verifies the token and stores
+                          your Google account identifier and verified email to create your racer
+                          account and recognize you when you return. Your email and Google
+                          identifier are private account fields. TypeRace uses no Google API
+                          access or refresh tokens for this sign-in.
+                        </p>
+                        <h2>Races and account data</h2>
+                        <p>
+                          TypeRace stores account settings, race results and typing data to run
+                          races, calculate scores, show session history and provide replays.
+                          Other racers can see your racer name and race results. Rankings and
+                          racer profiles can also show race statistics. Replay access depends on
+                          the run and the viewer’s account permissions.
+                        </p>
+                        <h2>Storage and retention</h2>
+                        <p>
+                          TypeRace stores a session token in your browser to keep you signed in
+                          across tabs until it expires or you sign out. Vercel hosts the site,
+                          Render runs the API, and MongoDB Atlas stores account and race data.
+                          Ordinary keystroke replays expire after 30 days. Account data, results
+                          and retained best-run replays support your history and racing features.
+                        </p>
+                        <p>
+                          For privacy or account-data requests, use the TypeRace support address
+                          shown in Google’s consent screen.
+                        </p>
+                      </article>
+                    </div>
+                  }
+                />
                 <Route path="/race/:code" element={<Race />} />
                 <Route path="/room/new" element={<CreateRoom />} />
                 <Route path="/practice" element={<Practice />} />

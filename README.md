@@ -56,7 +56,9 @@ The backend reads `PORT`, `MONGO_URI`, `JWT_SECRET` and `CLIENT_URL` from the en
 
 Create a Google OAuth client of type **Web application**. Add your frontend's exact origin under **Authorized JavaScript origins**. For local testing, use `http://localhost:5173` and open that URL after starting the app. Set `GOOGLE_CLIENT_ID` in `backend/.env` and the same value as `VITE_GOOGLE_CLIENT_ID` in `frontend/.env`. Set `CLIENT_URL` to the frontend origin on the backend, then restart the backend and rebuild the frontend. The OAuth client secret is unnecessary for this flow.
 
-Google sign-in creates a racer account the first time. If the email already has a password account, use the original sign-in method.
+Google sign-in creates a racer account the first time. For an existing TypeRace account, open Settings while signed in and select **Link Google account**. Choose the Google account with the same email. Later Google sign-ins open that same TypeRace account with its race history and stats.
+
+Set the OAuth branding privacy policy URL to your deployed frontend's `/privacy` page.
 
 [Google Identity Services setup](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid)
 
