@@ -5,7 +5,7 @@ import express from 'express';
 import { OAuth2Client } from 'google-auth-library';
 import jwt from 'jsonwebtoken';
 import { config } from '../src/config.js';
-import { errorHandler } from '../src/middleware.js';
+import { errorHandler, tokenFor } from '../src/middleware.js';
 import { GoogleChallenge, User } from '../src/models.js';
 import { googleAuth } from '../src/routes/googleAuth.js';
 
@@ -24,10 +24,30 @@ test('Google sign-in verifies the audience, issues a session and consumes the no
     return null;
   });
   let user;
-  t.mock.method(User, 'findOne', async ({ googleSub }) =>
-    user?.googleSub === googleSub ? user : null,
+  const oldAccount = new User({
+    username: 'old_racer',
+    email: 'password-racer@example.com',
+    passwordHash: 'fixture-password-hash',
+    tokenVersion: 2,
+  });
+  t.mock.method(
+    User,
+    'findOne',
+    async ({ googleSub }) =>
+      [user, oldAccount].find((candidate) => candidate?.googleSub === googleSub) ?? null,
   );
-  t.mock.method(User, 'exists', async ({ email }) => email === 'password-racer@example.com');
+  t.mock.method(User, 'exists', async ({ email }) => email === oldAccount.email);
+  t.mock.method(User, 'findById', async (id) =>
+    id === String(oldAccount._id) ? oldAccount : null,
+  );
+  t.mock.method(User, 'findOneAndUpdate', async (filter, changes) => {
+    assert.equal(String(filter._id), String(oldAccount._id));
+    assert.equal(filter.tokenVersion, oldAccount.tokenVersion);
+    if (filter.email !== oldAccount.email) return null;
+    if (oldAccount.googleSub && oldAccount.googleSub !== changes.$set.googleSub) return null;
+    oldAccount.googleSub = changes.$set.googleSub;
+    return oldAccount;
+  });
   t.mock.method(User, 'create', async (data) => {
     user = new User(data);
     await user.validate();
@@ -47,10 +67,13 @@ test('Google sign-in verifies the audience, issues a session and consumes the no
   const server = app.listen(0, '127.0.0.1');
   t.after(() => new Promise((resolve) => server.close(resolve)));
   await once(server, 'listening');
-  async function post(path, body = {}) {
+  async function post(path, body = {}, token) {
     const response = await fetch(`http://127.0.0.1:${server.address().port}/auth/google${path}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: 'Bearer ' + token } : {}),
+      },
       body: JSON.stringify(body),
     });
     return { status: response.status, data: await response.json() };
@@ -82,5 +105,41 @@ test('Google sign-in verifies the audience, issues a session and consumes the no
     email: 'password-racer@example.com',
     nonce: challenge.nonce,
   };
-  assert.equal((await post('', credential)).data.error.code, 'ACCOUNT_EXISTS');
+  assert.equal((await post('', credential)).data.error.code, 'GOOGLE_LINK_REQUIRED');
+  const oldSession = tokenFor(oldAccount);
+  assert.equal((await post('/link', credential)).status, 401);
+  assert.equal(
+    (await post('/link', credential, oldSession)).data.error.code,
+    'GOOGLE_CHALLENGE_EXPIRED',
+  );
+  challenge = (await post('/challenge')).data.data;
+  profile = { ...profile, nonce: challenge.nonce, email: 'different@example.com' };
+  assert.equal(
+    (await post('/link', credential, oldSession)).data.error.code,
+    'GOOGLE_ACCOUNT_CONFLICT',
+  );
+  assert.equal(oldAccount.googleSub, undefined);
+  challenge = (await post('/challenge')).data.data;
+  profile = { ...profile, nonce: challenge.nonce, email: oldAccount.email };
+  const linked = await post('/link', credential, oldSession);
+  assert.equal(linked.status, 200);
+  assert.equal(linked.data.data.id, String(oldAccount._id));
+  assert.equal(linked.data.data.googleLinked, true);
+  assert.equal(linked.data.data.username, oldAccount.username);
+  assert.equal(
+    (await post('/link', credential, oldSession)).data.error.code,
+    'GOOGLE_CHALLENGE_EXPIRED',
+  );
+  challenge = (await post('/challenge')).data.data;
+  profile = { ...profile, nonce: challenge.nonce };
+  const returning = await post('', credential);
+  const returningSession = jwt.verify(returning.data.data.token, config.secret);
+  assert.equal(returningSession.id, String(oldAccount._id));
+  assert.equal(returningSession.v, 2);
+  challenge = (await post('/challenge')).data.data;
+  profile = { ...profile, nonce: challenge.nonce, sub: 'some-other-google-id' };
+  assert.equal(
+    (await post('/link', credential, oldSession)).data.error.code,
+    'GOOGLE_ACCOUNT_CONFLICT',
+  );
 });

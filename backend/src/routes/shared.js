@@ -17,6 +17,7 @@ export const publicUser = (u) => ({
   id: String(u._id),
   username: u.username,
   role: u.role,
+  googleLinked: Boolean(u.googleSub),
   settings: u.settings,
 });
 export const finishedFilter = { endedAt: { $ne: null } };
