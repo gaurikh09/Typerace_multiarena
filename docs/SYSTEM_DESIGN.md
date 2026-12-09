@@ -159,3 +159,9 @@ The `/sessions` frontend tab reads the current account's completed Race records 
 `services/sessions.js` computes filtered averages, best speed, total verified practice time, mode averages, and up to 100 latest verified trend points. Speed consistency is `max(0, 100 - standardDeviation(WPM) / mean(WPM) * 100)` and is unavailable below two verified runs. Recent improvement compares the latest N verified runs with the preceding N, with N = min(5, floor(validCount/2)). Empty/insufficient-data views avoid invented improvement scores.
 
 Comparisons preserve selection order (Run B minus Run A), show each run's speed timeline and mistake keys, and label comparisons across different texts as contextual rather than directly comparable finish times. DNF/flagged runs stay inspectable but do not contribute to progress summaries. Filters affect summaries, charts, and history together. Selection can span history pages.
+
+## Hosted deployment topology
+
+The Vite bundle is served by Vercel. The browser sends API and Socket.IO traffic directly to Render. One persistent Express process owns the active race state and points at MongoDB Atlas for durable records. The two hosts deploy from the `p3` source repository.
+
+A backend restart clears active in-memory rooms. Completed results and user records remain in Atlas. The free Render instance may sleep when idle, which makes the first request after inactivity slower.
