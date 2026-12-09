@@ -50,11 +50,7 @@ export function WpmChart({ data }) {
               <stop offset="95%" stopColor="var(--accent)" stopOpacity={0} />
             </linearGradient>
           </defs>
-          <CartesianGrid
-            stroke="var(--border)"
-            strokeDasharray="3 3"
-            vertical={false}
-          />
+          <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
           <XAxis
             dataKey="t"
             tickFormatter={(t) => Math.round(t / 1000) + 's'}
@@ -93,7 +89,15 @@ export function WpmChart({ data }) {
   );
 }
 
-export default function Results({ results, self, resetSeconds, practice, onAgain, raceId }) {
+export default function Results({
+  results,
+  self,
+  resetSeconds,
+  practice,
+  onAgain,
+  raceId,
+  tournamentCode,
+}) {
   const { session, setAuthMode, settings } = useApp();
   const mine = results.find((p) => p.userId === self);
   const celebrate = mine && !mine.dnf && !mine.flagged && mine.place === 1;
@@ -268,9 +272,7 @@ export default function Results({ results, self, resetSeconds, practice, onAgain
                 <td className="numeric">{number(p.netWpm)}</td>
                 <td className="numeric">{number(p.acc)}%</td>
                 <td>
-                  <span
-              className={p.flagged ? 'badge danger' : p.dnf ? 'badge' : 'badge verified'}
-            >
+                  <span className={p.flagged ? 'badge danger' : p.dnf ? 'badge' : 'badge verified'}>
                     {p.dnf ? 'DNF' : p.flagged ? 'In review' : 'Verified'}
                   </span>
                 </td>
@@ -282,7 +284,10 @@ export default function Results({ results, self, resetSeconds, practice, onAgain
 
       {session?.user.role === 'GUEST' && (
         <div className="guest-cta">
-          <p>Good rhythm deserves a record. Create an account to save future races and unlock liveries.</p>
+          <p>
+            Good rhythm deserves a record. Create an account to save future races and unlock
+            liveries.
+          </p>
           <button className="button primary small" onClick={() => setAuthMode('register')}>
             Create account <ArrowRight size={15} />
           </button>
@@ -306,6 +311,10 @@ export default function Results({ results, self, resetSeconds, practice, onAgain
             <RotateCcw size={15} />
             Another run
           </button>
+        ) : tournamentCode ? (
+          <Link className="button primary small" to={'/tournaments/' + tournamentCode}>
+            Back to tournament bracket
+          </Link>
         ) : (
           <span className="muted numeric">
             {resetSeconds > 0 ? `Next race in ${resetSeconds}s` : 'Grid ready'}

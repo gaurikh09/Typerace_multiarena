@@ -6,6 +6,7 @@ import { catalogRoutes } from './routes/catalog.js';
 import { statsRoutes } from './routes/stats.js';
 import { adminRoutes } from './routes/admin.js';
 import { sessionRoutes } from './routes/sessions.js';
+import { tournamentRoutes } from './routes/tournaments.js';
 export function routes(arena) {
   const router = Router();
   router.get(
@@ -29,6 +30,7 @@ export function routes(arena) {
   router.use(catalogRoutes(arena));
   router.use(statsRoutes(arena));
   router.use(sessionRoutes());
+  router.use(tournamentRoutes(arena));
   router.use(adminRoutes(arena));
   return router;
 }

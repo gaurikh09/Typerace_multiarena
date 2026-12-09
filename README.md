@@ -52,6 +52,18 @@ To run the workspaces separately, copy `backend/.env.example` to `backend/.env`,
 
 The backend reads `PORT`, `MONGO_URI`, `JWT_SECRET` and `CLIENT_URL` from the environment. `JWT_SECRET` must be a new random value of at least 32 characters. Keep database credentials and signing secrets out of `VITE_` variables: those values become public frontend code.
 
+## Google sign-in
+
+Create a Google OAuth client of type **Web application**. Add your frontend's exact origin under **Authorized JavaScript origins**. For local testing, use `http://localhost:5173` and open that URL after starting the app. Set `GOOGLE_CLIENT_ID` in `backend/.env` and the same value as `VITE_GOOGLE_CLIENT_ID` in `frontend/.env`. Set `CLIENT_URL` to the frontend origin on the backend, then restart the backend and rebuild the frontend. The OAuth client secret is unnecessary for this flow.
+
+Google sign-in creates a racer account the first time. If the email already has a password account, use the original sign-in method.
+
+[Google Identity Services setup](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid)
+
+## Tournaments
+
+From the Garage, signed-in racers can create or join a four-player bracket using its invite code. Each semifinal winner advances to the final. A match can be replayed if nobody posts an eligible finish. Brackets are hosted in memory and reset when the backend restarts. Race results use the same session storage as regular multiplayer races.
+
 ## Verify the project
 
 | Command | Coverage |

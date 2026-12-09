@@ -155,6 +155,10 @@ export default function Admin() {
           {[
             ['Racers online', metrics.data?.racersOnline],
             ['Live rooms', metrics.data?.rooms.length],
+            [
+              'Socket RTT p95',
+              metrics.data?.latency?.p95Ms != null ? metrics.data.latency.p95Ms + ' ms' : null,
+            ],
             ['Open flags', metrics.data?.flags],
             ['Texts waiting', metrics.data?.pendingTexts],
           ].map(([title, value]) => (

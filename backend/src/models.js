@@ -5,7 +5,14 @@ const userSchema = new Schema(
   {
     username: { type: String, required: true, unique: true, index: true },
     email: { type: String, required: true, unique: true },
-    passwordHash: { type: String, required: true, select: false },
+    passwordHash: {
+      type: String,
+      required() {
+        return !this.googleSub;
+      },
+      select: false,
+    },
+    googleSub: { type: String, unique: true, sparse: true },
     role: { type: String, enum: ['RACER', 'ADMIN'], default: 'RACER' },
     isBanned: { type: Boolean, default: false },
     tokenVersion: { type: Number, default: 0 },
@@ -18,6 +25,20 @@ const userSchema = new Schema(
   options,
 );
 export const User = mongoose.model('User', userSchema);
+export const GuestRevocation = mongoose.model(
+  'GuestRevocation',
+  new Schema({
+    _id: String,
+    expiresAt: { type: Date, required: true, expires: 0 },
+  }),
+);
+export const GoogleChallenge = mongoose.model(
+  'GoogleChallenge',
+  new Schema({
+    _id: String,
+    expiresAt: { type: Date, required: true, expires: 0 },
+  }),
+);
 export const Text = mongoose.model(
   'Text',
   new Schema(

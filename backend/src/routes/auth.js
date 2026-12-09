@@ -3,9 +3,10 @@ import { z } from 'zod';
 import bcrypt from 'bcryptjs';
 import { randomUUID } from 'node:crypto';
 import { rateLimit } from 'express-rate-limit';
-import { User } from '../models.js';
+import { GuestRevocation, User } from '../models.js';
 import { auth, racer, wrap, ok, tokenFor, ApiError } from '../middleware.js';
 import { credentials, username, publicUser } from './shared.js';
+import { googleAuth } from './googleAuth.js';
 export function authRoutes(arena) {
   const router = Router();
   const authLimit = rateLimit({
@@ -13,12 +14,10 @@ export function authRoutes(arena) {
     limit: 40,
     standardHeaders: 'draft-7',
     legacyHeaders: false,
-    handler: (req, res) =>
-      res.status(429).json({
-        success: false,
-        error: { code: 'RATE_LIMIT', message: 'Too many attempts. Try again in a few minutes.' },
-      }),
+    handler: (_req, _res, next) =>
+      next(new ApiError(429, 'RATE_LIMIT', 'Too many attempts. Try again in a few minutes.')),
   });
+  googleAuth(router, authLimit);
   router.post(
     '/auth/register',
     authLimit,
@@ -38,7 +37,7 @@ export function authRoutes(arena) {
     wrap(async (req, res) => {
       const input = credentials.parse(req.body);
       const user = await User.findOne({ email: input.email }).select('+passwordHash');
-      if (!user || !(await bcrypt.compare(input.password, user.passwordHash)))
+      if (!user?.passwordHash || !(await bcrypt.compare(input.password, user.passwordHash)))
         throw new ApiError(401, 'INVALID_CREDENTIALS', 'Email or password is incorrect.');
       if (user.isBanned) throw new ApiError(403, 'BANNED', 'This account has been suspended.');
       ok(res, { token: tokenFor(user), user: publicUser(user) });
@@ -70,8 +69,15 @@ export function authRoutes(arena) {
     '/auth/logout',
     auth,
     wrap(async (req, res) => {
-      if (req.user.role !== 'GUEST')
+      if (req.user.role === 'GUEST') {
+        await GuestRevocation.updateOne(
+          { _id: req.user.id },
+          { $setOnInsert: { expiresAt: new Date(req.user.exp * 1000) } },
+          { upsert: true },
+        );
+      } else {
         await User.findByIdAndUpdate(req.user.id, { $inc: { tokenVersion: 1 } });
+      }
       for (const socket of arena.io.sockets.sockets.values())
         if (socket.data.user.id === req.user.id) socket.disconnect(true);
       ok(res, { loggedOut: true });

@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { useApp, api, modeLabels } from './lib.jsx';
 import { CAR_LIVERIES } from './utils/ranks.js';
+import GoogleSignIn from './components/GoogleSignIn.jsx';
 export function Brand() {
   return (
     <Link to="/" className="brand" aria-label="TypeRace home">
@@ -340,6 +341,7 @@ function AuthModal() {
       >
         Quick Race as Guest (no account needed)
       </button>
+      <GoogleSignIn disabled={busy} />
       <p className="auth-switch">
         {authMode === 'login' ? 'New to the paddock?' : 'Already have an account?'}{' '}
         <button

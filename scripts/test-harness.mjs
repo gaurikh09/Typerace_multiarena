@@ -131,11 +131,11 @@ export async function harness({ production = false } = {}) {
       token: jwt.sign({ id: String(_id), username: name, role, v: 0 }, secret, { expiresIn: '1h' }),
     };
   }
-  async function connect(token) {
+  async function connect(token, expectedEvent = 'connect') {
     const s = io(base, { auth: { token }, transports: ['websocket'], reconnection: false });
     sockets.push(s);
-    await event(s, 'connect');
-    return s;
+    const result = await event(s, expectedEvent);
+    return expectedEvent === 'connect' ? s : result;
   }
   async function text(
     body = 'Small steps make a steady rhythm. Keep your eyes on the next word and give every key a little care.',

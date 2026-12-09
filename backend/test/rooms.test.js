@@ -28,7 +28,7 @@ function fixture() {
     maxPlayers: 8,
     hostId: 'racer1',
     status: 'RUNNING',
-    raceId: 'race1',
+    raceId: '000000000000000000000001',
     startAt: Date.now() - 1000,
     text: { _id: 'text1', body: 'a'.repeat(100) },
     players: new Map([['racer1', player]]),
@@ -46,15 +46,23 @@ function fixture() {
 test('out-of-order input is recovered without a sequence flag; duplicates do not advance', async () => {
   const f = fixture();
   try {
-    await f.arena.keys(f.socket, { raceId: 'race1', seq: 1, keys: [{ k: 'a', t: 400 }] });
+    await f.arena.keys(f.socket, {
+      raceId: '000000000000000000000001',
+      seq: 1,
+      keys: [{ k: 'a', t: 400 }],
+    });
     assert.equal(f.player.nextSeq, 0);
     assert.equal(f.player.keys.length, 0);
-    await f.arena.keys(f.socket, { raceId: 'race1', seq: 0, keys: [{ k: 'a', t: 200 }] });
+    await f.arena.keys(f.socket, {
+      raceId: '000000000000000000000001',
+      seq: 0,
+      keys: [{ k: 'a', t: 200 }],
+    });
     assert.equal(f.player.nextSeq, 2);
     assert.equal(f.player.result.pos, 2);
     assert.equal(f.player.signals.seqGap, undefined);
     const ack = await f.arena.keys(f.socket, {
-      raceId: 'race1',
+      raceId: '000000000000000000000001',
       seq: 0,
       keys: [{ k: 'a', t: 200 }],
     });
@@ -68,7 +76,11 @@ test('missing batch waits two seconds before resuming with a signal', async (t) 
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const f = fixture();
   try {
-    await f.arena.keys(f.socket, { raceId: 'race1', seq: 1, keys: [{ k: 'a', t: 400 }] });
+    await f.arena.keys(f.socket, {
+      raceId: '000000000000000000000001',
+      seq: 1,
+      keys: [{ k: 'a', t: 400 }],
+    });
     t.mock.timers.tick(1999);
     assert.equal(f.player.keys.length, 0);
     t.mock.timers.tick(1);
@@ -81,7 +93,11 @@ test('missing batch waits two seconds before resuming with a signal', async (t) 
 test('reconnect restores input, next sequence, and the same server start', async () => {
   const f = fixture();
   try {
-    await f.arena.keys(f.socket, { raceId: 'race1', seq: 0, keys: [{ k: 'a', t: 200 }] });
+    await f.arena.keys(f.socket, {
+      raceId: '000000000000000000000001',
+      seq: 0,
+      keys: [{ k: 'a', t: 200 }],
+    });
     f.player.connected = false;
     const reconnected = { ...f.socket, id: 'socket2' };
     await f.arena.join(reconnected, f.room);
@@ -125,22 +141,54 @@ test('key validation, sequence window, and batch limits are enforced', async () 
   const f = fixture();
   try {
     await assert.rejects(
-      f.arena.keys(f.socket, { raceId: 'race1', seq: 0, keys: [{ k: 'PASTED_TEXT', t: 200 }] }),
+      f.arena.keys(f.socket, {
+        raceId: '000000000000000000000001',
+        seq: 0,
+        keys: [{ k: 'PASTED_TEXT', t: 200 }],
+      }),
     );
     await assert.rejects(
-      f.arena.keys(f.socket, { raceId: 'race1', seq: 31, keys: [{ k: 'a', t: 200 }] }),
+      f.arena.keys(f.socket, {
+        raceId: '000000000000000000000001',
+        seq: 31,
+        keys: [{ k: 'a', t: 200 }],
+      }),
       /recovery window/,
     );
     for (let i = 0; i < 9; i++)
       await f.arena.keys(f.socket, {
-        raceId: 'race1',
+        raceId: '000000000000000000000001',
         seq: i,
         keys: [{ k: 'a', t: 200 + i * 10 }],
       });
     await assert.rejects(
-      f.arena.keys(f.socket, { raceId: 'race1', seq: 9, keys: [{ k: 'a', t: 400 }] }),
+      f.arena.keys(f.socket, {
+        raceId: '000000000000000000000001',
+        seq: 9,
+        keys: [{ k: 'a', t: 400 }],
+      }),
       /Too many key batches/,
     );
+  } finally {
+    f.arena.close();
+  }
+});
+test('live WPM decays during a pause and finished WPM stays fixed', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'] });
+  const f = fixture();
+  try {
+    await f.arena.keys(f.socket, {
+      raceId: f.room.raceId,
+      seq: 0,
+      keys: [{ k: 'a', t: 200 }],
+    });
+    const initial = f.arena.snapshot(f.room).players[0].wpm;
+    assert.ok(initial > 0);
+    t.mock.timers.tick(3000);
+    assert.ok(f.arena.snapshot(f.room).players[0].wpm < initial);
+    f.player.final = { netWpm: 12 };
+    t.mock.timers.tick(3000);
+    assert.equal(f.arena.snapshot(f.room).players[0].wpm, 12);
   } finally {
     f.arena.close();
   }

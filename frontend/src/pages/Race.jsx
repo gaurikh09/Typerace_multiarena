@@ -218,7 +218,13 @@ export default function Race() {
         </Link>
         <span>/</span>
         <span>
-          {practice ? 'Time Trial' : room.type === 'PRIVATE' ? 'Private Grid' : 'Quick Race'}
+          {practice
+            ? 'Time Trial'
+            : room.tournamentCode
+              ? 'Tournament'
+              : room.type === 'PRIVATE'
+                ? 'Private Grid'
+                : 'Quick Race'}
         </span>
       </div>
 
@@ -231,7 +237,9 @@ export default function Race() {
               : 'Solo time trial'
             : room.type === 'PRIVATE'
               ? 'Private Grand Prix'
-              : 'Multiplayer Arena'
+              : room.tournamentCode
+                ? 'Tournament Match'
+                : 'Multiplayer Arena'
         }
       >
         <div className="room-meta">
@@ -310,7 +318,9 @@ export default function Race() {
               <span className="status-dot" />
               {room.type === 'PUBLIC'
                 ? 'Matchmaking grid open — race launches automatically within 10s.'
-                : `Private paddock ready · share code ${code} with challengers.`}
+                : room.tournamentCode
+                  ? 'The host can start once both racers are connected.'
+                  : `Private paddock ready · share code ${code} with challengers.`}
             </span>
             {host && (
               <button
@@ -446,6 +456,7 @@ export default function Race() {
           results={results}
           self={session?.user.id}
           resetSeconds={reset}
+          tournamentCode={room.tournamentCode}
           practice={practice}
           onAgain={() => navigate('/practice')}
         />

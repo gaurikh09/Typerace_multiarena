@@ -108,6 +108,7 @@ try {
     status: 403,
   });
 
+  await h.api('/users/me/sessions', { token: guest.token, status: 403 });
   await h.api('/rooms', {
     method: 'POST',
     token: guest.token,
@@ -117,9 +118,30 @@ try {
 
   pass('guest permissions enforced');
 
+  const guestSocket = await h.connect(guest.token);
+  const signedOut = event(guestSocket, 'disconnect');
+  await h.api('/auth/logout', { method: 'POST', token: guest.token });
+  await signedOut;
+  await h.api('/auth/me', { token: guest.token, status: 401 });
+  assert.match((await h.connect(guest.token, 'connect_error')).message, /session/i);
+  await h.api('/auth/google/challenge', { method: 'POST', body: {}, status: 503 });
+  pass('guest logout revokes REST access and disconnects active sockets');
+
   // 6. User, admin, and opponent setup
   const admin = await h.user('test_admin', 'ADMIN');
   const opponent = await h.user('second_racer');
+  const probe = await h.connect(admin.token);
+  probe.on('time:pong', (_sample, ack) => ack());
+  await assert.rejects(send(probe, 'time:ping', { t0: 'invalid' }), /number/);
+  await assert.rejects(send(probe, 'room:quick', { mode: 'quotes', extra: true }), /Unrecognized/);
+  await assert.rejects(send(probe, 'race:signal', { type: 'invalid' }), /Invalid/);
+  const pong = await send(probe, 'time:ping', { t0: Date.now() });
+  assert.ok(Number.isInteger(pong.serverNow));
+  await pause(100);
+  const latency = (await h.api('/admin/metrics', { token: admin.token })).data.latency;
+  assert.equal(latency.samples, 1);
+  assert.ok(Number.isInteger(latency.p95Ms));
+  pass('socket payloads are validated and latency comes from an acknowledged round trip');
   const text = await h.text();
 
   // 7. Text submission and administrative review
@@ -323,11 +345,6 @@ try {
     status: 401,
   });
 
-  await h.api('/users/me/sessions', {
-    token: guest.token,
-    status: 403,
-  });
-
   const archive = (
     await h.api('/users/me/sessions', {
       token: registered.token,
@@ -460,6 +477,82 @@ try {
   });
 
   pass('suspension invalidates access');
+
+  const entrants = await Promise.all([1, 2, 3, 4].map((n) => h.user('bracket_racer_' + n)));
+  const bracket = (
+    await h.api('/tournaments', {
+      token: entrants[0].token,
+      method: 'POST',
+      body: { mode: 'quotes' },
+      status: 201,
+    })
+  ).data;
+  const tournament = '/tournaments/' + bracket.code;
+  for (const entry of entrants.slice(1))
+    await h.api(tournament + '/join', { token: entry.token, method: 'POST' });
+  await h.api(tournament + '/join', { token: stranger.token, method: 'POST', status: 409 });
+  await h.api(tournament + '/matches/semi-1', {
+    token: entrants[2].token,
+    method: 'POST',
+    status: 403,
+  });
+  const racers = await Promise.all(
+    entrants.map(async (entry) => ({
+      ...entry,
+      socket: await h.connect(entry.token),
+    })),
+  );
+  async function tournamentMatch(match, first, second) {
+    async function matchRoom(racer) {
+      return (
+        await h.api(tournament + '/matches/' + match, {
+          token: racer.token,
+          method: 'POST',
+        })
+      ).data.code;
+    }
+    const code = await matchRoom(first);
+    assert.equal(await matchRoom(second), code);
+    await h.api('/rooms/' + code, { token: stranger.token, status: 404 });
+    await send(first.socket, 'room:join', { code });
+    await assert.rejects(send(first.socket, 'room:start'), /both tournament racers/);
+    await send(second.socket, 'room:join', { code });
+    const firstRun = event(first.socket, 'race:start');
+    const secondRun = event(second.socket, 'race:start');
+    await send(first.socket, 'room:start');
+    const rounds = await Promise.all([firstRun, secondRun]);
+    const finished = event(first.socket, 'race:results', 30000);
+    await Promise.all([
+      typeRun(first.socket, rounds[0]),
+      typeRun(second.socket, rounds[1], { step: 122 }),
+      finished,
+    ]);
+    const updated = (await h.api(tournament, { token: first.token })).data;
+    assert.equal(updated.matches.find(({ id }) => id === match).winnerId, first.id);
+    return updated;
+  }
+  await Promise.all([
+    tournamentMatch('semi-1', racers[0], racers[1]),
+    tournamentMatch('semi-2', racers[2], racers[3]),
+  ]);
+  const finalBracket = await tournamentMatch('final', racers[0], racers[2]);
+  assert.equal(finalBracket.championId, racers[0].id);
+  pass('four-racer tournament completes both semifinals and advances winners to the final');
+
+  let limited;
+  for (let attempt = 0; attempt < 41; attempt++) {
+    const response = await fetch(h.base + '/api/v1/auth/login', { method: 'POST' });
+    if (response.status === 429) {
+      limited = response;
+      break;
+    }
+    await response.text();
+  }
+  assert.ok(limited);
+  assert.match(limited.headers.get('content-type'), /application\/json/i);
+  assert.ok(Number(limited.headers.get('retry-after')) > 0);
+  assert.equal((await limited.json()).error.code, 'RATE_LIMIT');
+  pass('HTTP rate limiting returns JSON with a Retry-After header');
 
   // Final integration test summary
   console.log(`\n${checks} integration checks passed.`);

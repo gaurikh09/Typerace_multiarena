@@ -1,7 +1,7 @@
 import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 import { config } from './config.js';
-import { User } from './models.js';
+import { GuestRevocation, User } from './models.js';
 export class ApiError extends Error {
   constructor(status, code, message) {
     super(message);
@@ -30,7 +30,11 @@ export async function verifyToken(token) {
   } catch {
     throw new ApiError(401, 'UNAUTHENTICATED', 'Your session has expired. Please sign in again.');
   }
-  if (claims.role === 'GUEST') return claims;
+  if (claims.role === 'GUEST') {
+    if (await GuestRevocation.exists({ _id: claims.id }))
+      throw new ApiError(401, 'UNAUTHENTICATED', 'This guest session has ended.');
+    return claims;
+  }
   const user = await User.findById(claims.id);
   if (!user || user.isBanned || user.tokenVersion !== claims.v)
     throw new ApiError(401, 'UNAUTHENTICATED', 'This session is no longer available.');

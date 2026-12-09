@@ -153,6 +153,10 @@ export default function Home() {
             <ArrowRight size={18} />
           </button>
           <div className="arena-options">
+            <Link className="button outline" to="/tournaments">
+              <Users size={17} />
+              Tournament
+            </Link>
             <Link className="button outline" to="/practice">
               <Keyboard size={17} />
               Solo practice

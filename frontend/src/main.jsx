@@ -15,6 +15,7 @@ const Profile = lazy(() => import('./pages/Stats.jsx').then((m) => ({ default: m
 const SubmitText = lazy(() => import('./pages/SubmitText.jsx'));
 const Admin = lazy(() => import('./pages/Admin.jsx'));
 const Sessions = lazy(() => import('./pages/Sessions.jsx'));
+const Tournament = lazy(() => import('./pages/Tournament.jsx'));
 import './styles.css';
 import './arena.css';
 import './game.css';
@@ -58,6 +59,7 @@ createRoot(document.getElementById('root')).render(
                 <Route path="/race/:code" element={<Race />} />
                 <Route path="/room/new" element={<CreateRoom />} />
                 <Route path="/practice" element={<Practice />} />
+                <Route path="/tournaments/:code?" element={<Tournament />} />
                 <Route path="/sessions" element={<Sessions />} />
                 <Route path="/leaderboard" element={<Leaderboard />} />
                 <Route path="/u/:username" element={<Profile />} />

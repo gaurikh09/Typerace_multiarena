@@ -6,6 +6,7 @@ export const config = {
   mongo: process.env.MONGO_URI || process.env.MONGODB_URI,
   secret: process.env.JWT_SECRET,
   origin: process.env.CLIENT_URL || 'http://127.0.0.1:5173',
+  googleClientId: process.env.GOOGLE_CLIENT_ID?.trim(),
   production: process.env.NODE_ENV === 'production',
   ceiling: Number(process.env.SPEED_CEILING_WPM || 220),
 };

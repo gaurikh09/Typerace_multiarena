@@ -24,7 +24,8 @@ export function catalogRoutes(arena) {
     auth,
     wrap(async (req, res) => {
       const room = await arena.get(req.params.code);
-      if (!room) throw new ApiError(404, 'NOT_FOUND', 'Room not found.');
+      if (!room || (room.tournament && !room.tournament.playerIds.includes(req.user.id)))
+        throw new ApiError(404, 'NOT_FOUND', 'Room not found.');
       ok(res, arena.snapshot(room));
     }),
   );

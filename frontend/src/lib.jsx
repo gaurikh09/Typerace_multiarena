@@ -2,6 +2,21 @@ import React, { createContext, useContext, useState, useEffect, useRef, useCallb
 import { io } from 'socket.io-client';
 const BASE = import.meta.env.VITE_API_URL || '';
 const Context = createContext();
+const SESSION_KEY = 'typerace-session';
+
+function readSession(storage) {
+  try {
+    const data = JSON.parse(storage.getItem(SESSION_KEY));
+    return typeof data?.token === 'string' && data.user?.id ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+function storedSession() {
+  return readSession(localStorage) || readSession(sessionStorage);
+}
+
 export async function api(path, { token, method = 'GET', body } = {}) {
   let response;
   try {
@@ -27,13 +42,7 @@ export async function api(path, { token, method = 'GET', body } = {}) {
   return result.data;
 }
 export function AppProvider({ children }) {
-  const [session, setSession] = useState(() => {
-    try {
-      return JSON.parse(sessionStorage.getItem('typerace-session')) || null;
-    } catch {
-      return null;
-    }
-  });
+  const [session, setSession] = useState(storedSession);
   const [authMode, setAuthMode] = useState(null),
     [notice, setNotice] = useState(null),
     [connected, setConnected] = useState(false);
@@ -68,10 +77,45 @@ export function AppProvider({ children }) {
     document.documentElement.dataset.motion = settings.reducedMotion ? 'reduced' : 'normal';
     localStorage.setItem('typerace-settings', JSON.stringify(settings));
   }, [settings]);
+  useEffect(() => {
+    // Older tabs kept registered accounts in sessionStorage.
+    const previous = readSession(sessionStorage);
+    if (previous && previous.user.role !== 'GUEST') {
+      if (!readSession(localStorage)) localStorage.setItem(SESSION_KEY, JSON.stringify(previous));
+      sessionStorage.removeItem(SESSION_KEY);
+    }
+    function syncSession() {
+      const shared = readSession(localStorage);
+      if (shared) sessionStorage.removeItem(SESSION_KEY);
+      const next = shared || readSession(sessionStorage);
+      setSession((current) => (current?.token === next?.token ? current : next));
+    }
+    function onStorage(event) {
+      if (event.storageArea === localStorage && (event.key === SESSION_KEY || event.key === null))
+        syncSession();
+    }
+    window.addEventListener('storage', onStorage);
+    syncSession();
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
   function saveSession(data) {
-    sessionStorage.setItem('typerace-session', JSON.stringify(data));
+    if (data.user.role === 'GUEST') {
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify(data));
+    } else {
+      localStorage.setItem(SESSION_KEY, JSON.stringify(data));
+      sessionStorage.removeItem(SESSION_KEY);
+    }
     setSession(data);
     if (data.user.settings) setSettings((prev) => ({ ...prev, ...data.user.settings }));
+  }
+
+  function clearSession(token) {
+    for (const storage of [localStorage, sessionStorage]) {
+      if (readSession(storage)?.token === token) storage.removeItem(SESSION_KEY);
+    }
+    const next = storedSession();
+    setSession((current) => (current?.token === token ? next : current));
   }
   useEffect(() => {
     if (!session?.token) {
@@ -91,6 +135,7 @@ export function AppProvider({ children }) {
     socketRef.current = s;
     setSocket(s);
     s.on('connect', () => setConnected(true));
+    s.on('time:pong', (_sample, acknowledge) => acknowledge?.());
     s.on('disconnect', () => setConnected(false));
     s.on('connect_error', (error) => {
       setConnected(false);
@@ -110,35 +155,41 @@ export function AppProvider({ children }) {
     };
   }, [session?.token, toast]);
   useEffect(() => {
-    if (!session?.token) return;
+    const token = session?.token;
+    if (!token) return;
     let current = true;
-    api('/auth/me', { token: session.token })
+    api('/auth/me', { token })
       .then((user) => {
-        if (current) setSession((s) => (s ? { ...s, user } : s));
+        if (current) setSession((s) => (s?.token === token ? { ...s, user } : s));
       })
       .catch((error) => {
-        if (!current || error.status !== 401) return;
-        sessionStorage.removeItem('typerace-session');
-        setSession(null);
+        if (current && error.status === 401) clearSession(token);
       });
     return () => {
       current = false;
     };
   }, [session?.token]);
   async function ensureGuest() {
-    if (session) return session;
+    const active = storedSession();
+    if (active) return active;
     const data = await api('/auth/guest', { method: 'POST', body: {} });
+    const signedIn = storedSession();
+    if (signedIn) return signedIn;
     saveSession(data);
     return data;
   }
   async function logout() {
+    const token = session?.token;
+    if (!token) return;
     try {
-      await api('/auth/logout', { token: session.token, method: 'POST' });
+      await api('/auth/logout', { token, method: 'POST' });
     } catch (e) {
-      toast(e.message);
+      if (e.status !== 401) {
+        toast(e.message);
+        return;
+      }
     }
-    sessionStorage.removeItem('typerace-session');
-    setSession(null);
+    clearSession(token);
   }
   async function updateSettings(next) {
     setSettings(next);

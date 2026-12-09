@@ -22,11 +22,26 @@ const arena = new Arena(io);
 arena.connect();
 app.use(
   helmet({
+    crossOriginOpenerPolicy: {
+      policy: config.googleClientId ? 'same-origin-allow-popups' : 'same-origin',
+    },
     contentSecurityPolicy: {
       directives: {
-        'connect-src': ["'self'", config.origin],
-        'script-src': ["'self'"],
-        'style-src': ["'self'", "'unsafe-inline'"],
+        'connect-src': [
+          "'self'",
+          config.origin,
+          ...(config.googleClientId ? ['https://accounts.google.com/gsi/'] : []),
+        ],
+        'script-src': [
+          "'self'",
+          ...(config.googleClientId ? ['https://accounts.google.com/gsi/client'] : []),
+        ],
+        'style-src': [
+          "'self'",
+          "'unsafe-inline'",
+          ...(config.googleClientId ? ['https://accounts.google.com/gsi/style'] : []),
+        ],
+        'frame-src': config.googleClientId ? ['https://accounts.google.com/gsi/'] : ["'none'"],
         'img-src': ["'self'", 'data:'],
       },
     },

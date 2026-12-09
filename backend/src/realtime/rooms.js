@@ -1,4 +1,5 @@
 import { randomBytes, createHash } from 'node:crypto';
+import { performance } from 'node:perf_hooks';
 import mongoose from 'mongoose';
 import { z } from 'zod';
 import { Text, Race, Keystroke, PersonalBest, Flag, PrivateRoom } from '../models.js';
@@ -6,26 +7,38 @@ import { verifyToken, ApiError, modes } from '../middleware.js';
 import { reconstruct, analyse } from '../services/scoring.js';
 import { config } from '../config.js';
 import { enduranceText } from '../services/endurance.js';
-const batch = z.object({
-  raceId: z.string(),
+import { Tournaments } from './tournaments.js';
+const objectId = z.string().regex(/^[a-f0-9]{24}$/i, 'Invalid record ID.');
+const batch = z.strictObject({
+  raceId: objectId,
   seq: z.number().int().min(0),
   keys: z
     .array(
-      z.object({
+      z.strictObject({
         k: z
           .string()
           .refine((k) => (k.length === 1 && /^[\x20-\x7e\n]$/.test(k)) || k === 'Backspace'),
-        t: z.number().finite().min(0).max(600000),
+        t: z.number().min(0).max(600000),
       }),
     )
     .min(1)
     .max(60),
 });
+const empty = z.strictObject({});
+
+function liveWpm(room, player, now) {
+  if (player.final) return player.final.netWpm;
+  if (!player.result) return 0;
+  const minutes = Math.max(1, player.lastT || 0, now - room.startAt - 250) / 60000;
+  const words = player.result.typedChars / 5 - player.result.uncorrectedErrors;
+  return Math.round(Math.max(0, words / minutes) * 10) / 10;
+}
 export class Arena {
   constructor(io) {
     this.io = io;
     this.rooms = new Map();
     this.latencies = [];
+    this.tournaments = new Tournaments(this);
     this.tick = setInterval(() => this.broadcast(), 100);
   }
   close() {
@@ -48,6 +61,7 @@ export class Arena {
       mode: r.mode,
       maxPlayers: r.maxPlayers,
       enduranceMinutes: r.enduranceMinutes,
+      tournamentCode: r.tournament?.code,
       status: r.status,
       startAt: r.startAt,
       raceId: r.raceId,
@@ -59,7 +73,7 @@ export class Arena {
         guest: p.guest,
         connected: p.connected,
         pos: p.result?.pos || 0,
-        wpm: p.result?.netWpm || 0,
+        wpm: liveWpm(r, p, Date.now()),
         done: !!p.final,
         place: p.final?.place,
         dnf: p.final?.dnf,
@@ -108,6 +122,8 @@ export class Arena {
   }
   async join(socket, r) {
     const user = socket.data.user;
+    if (r.tournament && !r.tournament.playerIds.includes(user.id))
+      throw new ApiError(403, 'FORBIDDEN', 'This tournament match is invite-only.');
     const old = r.players.get(user.id);
     if (old?.socketId !== socket.id && old?.connected)
       throw new ApiError(409, 'ALREADY_JOINED', 'This account is already connected to this room.');
@@ -392,11 +408,13 @@ export class Arena {
       }
     }
     r.status = 'FINISHED';
-    r.resetAt = Date.now() + 8000;
+    if (r.tournament) this.tournaments.complete(r);
+    r.resetAt = r.tournament ? null : Date.now() + 8000;
     this.io
       .to(r.code)
       .emit('race:results', { raceId: r.raceId, results: r.results, resetAt: r.resetAt });
     this.state(r);
+    if (r.tournament) return;
     r.timer = setTimeout(() => {
       r.status = 'WAITING';
       r.startAt = null;
@@ -454,7 +472,7 @@ export class Arena {
         players: [...r.players.values()].map((p) => ({
           userId: p.id,
           pos: p.result?.pos || 0,
-          wpm: p.result?.netWpm || 0,
+          wpm: liveWpm(r, p, now),
           done: !!p.final,
           connected: p.connected,
           place: p.final?.place,
@@ -464,10 +482,16 @@ export class Arena {
     }
   }
   metrics() {
+    const samples = this.latencies
+      .filter(({ at }) => Date.now() - at < 300000)
+      .map(({ rtt }) => rtt)
+      .sort((a, b) => a - b);
+    const percentile = (p) => (samples.length ? samples[Math.ceil(samples.length * p) - 1] : null);
     return {
       racersOnline: this.io.engine.clientsCount,
       rooms: [...this.rooms.values()].map((r) => this.snapshot(r)),
       uptime: process.uptime(),
+      latency: { samples: samples.length, p50Ms: percentile(0.5), p95Ms: percentile(0.95) },
     };
   }
   connect() {
@@ -485,33 +509,54 @@ export class Arena {
         Math.max(0, socket.data.user.exp * 1000 - Date.now()),
       );
       let requests = [];
-      const on = (event, fn) =>
-        socket.on(event, async (payload = {}, ack = () => {}) => {
-          if (typeof ack !== 'function') ack = () => {};
+      const on = (event, schema, fn) =>
+        socket.on(event, async (...args) => {
+          const ack = typeof args.at(-1) === 'function' ? args.pop() : () => {};
           try {
             const now = Date.now();
             requests = requests.filter((t) => now - t < 1000);
             if (requests.length >= 40)
               throw new ApiError(429, 'RATE_LIMIT', 'Too many arena events.');
             requests.push(now);
-            ack({ success: true, data: await fn(payload || {}) });
+            if (args.length > 1)
+              throw new ApiError(400, 'VALIDATION_ERROR', 'Expected one event payload.');
+            const data = await fn(schema.parse(args.length ? args[0] : {}));
+            ack({ success: true, data });
           } catch (e) {
+            const validation = e instanceof z.ZodError;
+            if (!validation && !(e instanceof ApiError)) console.error(e);
             ack({
               success: false,
               error: {
-                code: e.code || 'INVALID_EVENT',
-                message: e instanceof z.ZodError ? e.issues[0].message : e.message,
+                code: validation
+                  ? 'VALIDATION_ERROR'
+                  : e instanceof ApiError
+                    ? e.code
+                    : 'SERVER_ERROR',
+                message: validation
+                  ? e.issues[0].message
+                  : e instanceof ApiError
+                    ? e.message
+                    : 'The arena could not complete this action.',
               },
             });
           }
         });
-      on('time:ping', ({ t0 }) => {
-        const result = { t0, serverNow: Date.now() };
-        socket.emit('time:pong', result);
-        return result;
-      });
-      on('room:quick', async (data) => {
-        const mode = modes.parse(data.mode || 'quotes');
+      on(
+        'time:ping',
+        z.strictObject({ t0: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER) }),
+        ({ t0 }) => {
+          const result = { t0, serverNow: Date.now() };
+          const sent = performance.now();
+          socket.timeout(5000).emit('time:pong', result, (error) => {
+            if (error) return;
+            this.latencies.push({ at: Date.now(), rtt: Math.round(performance.now() - sent) });
+            if (this.latencies.length > 1000) this.latencies.shift();
+          });
+          return result;
+        },
+      );
+      on('room:quick', z.strictObject({ mode: modes.default('quotes') }), async ({ mode }) => {
         let r = [...this.rooms.values()].find(
           (x) =>
             x.type === 'PUBLIC' && x.mode === mode && x.status === 'WAITING' && x.players.size < 8,
@@ -519,85 +564,105 @@ export class Arena {
         r ??= await this.create(socket.data.user, { mode, type: 'PUBLIC' });
         return this.join(socket, r);
       });
-      on('room:join', async ({ code }) => {
-        if (typeof code !== 'string' || !/^[A-Z0-9]{6}$/i.test(code))
-          throw new ApiError(400, 'INVALID_CODE', 'Enter a six-character room code.');
-        const r = await this.get(code);
-        if (!r) throw new ApiError(404, 'NOT_FOUND', 'Room not found. Check the invite code.');
-        return this.join(socket, r);
-      });
-      on('practice:start', async (data) => {
-        if (socket.data.user.role === 'GUEST')
-          throw new ApiError(403, 'FORBIDDEN', 'Sign in to practice and save your progress.');
-        const input = z
-          .object({
-            mode: modes,
-            textId: z.string().optional(),
-            enduranceMinutes: z.union([z.literal(3), z.literal(5)]).optional(),
-            ghost: z.enum(['none', 'personal', 'top']).default('none'),
-          })
-          .parse(data);
-        const r = await this.create(socket.data.user, {
-          mode: input.enduranceMinutes ? 'quotes' : input.mode,
-          type: 'PRACTICE',
-          maxPlayers: 1,
-        });
-        r.enduranceMinutes = input.enduranceMinutes;
-        await this.join(socket, r);
-        await this.start(r, input);
-        return this.snapshot(r);
-      });
-      on('room:start', async () => {
+      on(
+        'room:join',
+        z.strictObject({
+          code: z.string().regex(/^[A-Z0-9]{6}$/i, 'Enter a six-character room code.'),
+        }),
+        async ({ code }) => {
+          const r = await this.get(code);
+          if (!r) throw new ApiError(404, 'NOT_FOUND', 'Room not found. Check the invite code.');
+          return this.join(socket, r);
+        },
+      );
+      on(
+        'practice:start',
+        z.strictObject({
+          mode: modes,
+          textId: objectId.optional(),
+          enduranceMinutes: z.union([z.literal(3), z.literal(5)]).optional(),
+          ghost: z.enum(['none', 'personal', 'top']).default('none'),
+        }),
+        async (input) => {
+          if (socket.data.user.role === 'GUEST')
+            throw new ApiError(403, 'FORBIDDEN', 'Sign in to practice and save your progress.');
+          const r = await this.create(socket.data.user, {
+            mode: input.enduranceMinutes ? 'quotes' : input.mode,
+            type: 'PRACTICE',
+            maxPlayers: 1,
+          });
+          r.enduranceMinutes = input.enduranceMinutes;
+          await this.join(socket, r);
+          await this.start(r, input);
+          return this.snapshot(r);
+        },
+      );
+      on('room:start', empty, async () => {
         const r = this.rooms.get(socket.data.room);
         if (!r || r.hostId !== socket.data.user.id || socket.data.user.role === 'GUEST')
           throw new ApiError(403, 'FORBIDDEN', 'Only the registered room host can start.');
+        if (r.tournament && [...r.players.values()].filter(({ connected }) => connected).length !== 2)
+          throw new ApiError(409, 'MATCH_NOT_READY', 'Wait for both tournament racers to join.');
         await this.start(r);
         return this.snapshot(r);
       });
-      on('room:settings', async (data) => {
+      on('room:settings', z.strictObject({ mode: modes }), async (data) => {
         const r = this.rooms.get(socket.data.room);
         if (
           !r ||
+          r.tournament ||
           r.hostId !== socket.data.user.id ||
           r.status !== 'WAITING' ||
           socket.data.user.role === 'GUEST'
         )
           throw new ApiError(403, 'FORBIDDEN', 'Only the host can change a waiting room.');
-        r.mode = modes.parse(data.mode);
+        r.mode = data.mode;
         if (r.type === 'PRIVATE') await PrivateRoom.updateOne({ code: r.code }, { mode: r.mode });
         this.state(r);
         return this.snapshot(r);
       });
-      on('room:kick', async ({ userId }) => {
-        const r = this.rooms.get(socket.data.room);
-        if (
-          !r ||
-          r.hostId !== socket.data.user.id ||
-          r.status !== 'WAITING' ||
-          socket.data.user.role === 'GUEST' ||
-          userId === r.hostId
-        )
-          throw new ApiError(403, 'FORBIDDEN', 'Cannot remove this racer.');
-        const target = r.players.get(userId);
-        if (target) {
-          const peer = this.io.sockets.sockets.get(target.socketId);
-          peer?.emit('room:kicked');
-          if (peer) this.leave(peer);
-          else r.players.delete(userId);
-        }
-        this.state(r);
-      });
-      on('room:leave', () => this.leave(socket));
-      on('race:keys', (data) => this.keys(socket, data));
-      on('race:signal', ({ type }) => {
-        const r = this.rooms.get(socket.data.room);
-        const p = r?.players.get(socket.data.user.id);
-        if (p && r.status === 'RUNNING') {
-          if (type === 'paste') p.signals.paste = true;
-          if (type === 'blur') p.blurred = true;
-          if (type === 'focus') p.blurred = false;
-        }
-      });
+      on(
+        'room:kick',
+        z.strictObject({
+          userId: z.string().regex(/^(?:[a-f0-9]{24}|guest-[a-f0-9-]{36})$/i, 'Invalid racer ID.'),
+        }),
+        async ({ userId }) => {
+          const r = this.rooms.get(socket.data.room);
+          if (
+            !r ||
+            r.tournament ||
+            r.hostId !== socket.data.user.id ||
+            r.status !== 'WAITING' ||
+            socket.data.user.role === 'GUEST' ||
+            userId === r.hostId
+          )
+            throw new ApiError(403, 'FORBIDDEN', 'Cannot remove this racer.');
+          const target = r.players.get(userId);
+          if (target) {
+            const peer = this.io.sockets.sockets.get(target.socketId);
+            peer?.emit('room:kicked');
+            if (peer) this.leave(peer);
+            else r.players.delete(userId);
+          }
+          this.state(r);
+        },
+      );
+      on('room:leave', empty, () => this.leave(socket));
+      // Direct calls to keys() use the same validation as socket requests.
+      on('race:keys', z.unknown(), (data) => this.keys(socket, data));
+      on(
+        'race:signal',
+        z.strictObject({ type: z.enum(['paste', 'blur', 'focus']) }),
+        ({ type }) => {
+          const r = this.rooms.get(socket.data.room);
+          const p = r?.players.get(socket.data.user.id);
+          if (p && r.status === 'RUNNING') {
+            if (type === 'paste') p.signals.paste = true;
+            if (type === 'blur') p.blurred = true;
+            if (type === 'focus') p.blurred = false;
+          }
+        },
+      );
       socket.on('disconnect', () => {
         clearTimeout(expiry);
         this.leave(socket, true);
