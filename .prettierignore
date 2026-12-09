@@ -3,4 +3,4 @@ node_modules
 **/dist
 .data
 package-lock.json
-docs/validation
+test-results

@@ -17,7 +17,7 @@ const context = await browser.newContext({ viewport: { width: 1440, height: 1080
 const page = await context.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
-mkdirSync(root + 'docs/validation', { recursive: true });
+mkdirSync(root + 'test-results', { recursive: true });
 const checks = [];
 function pass(message) {
   checks.push(message);
@@ -58,7 +58,7 @@ try {
     await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth),
     false,
   );
-  await page.screenshot({ path: root + 'docs/validation/home-desktop.png', fullPage: true });
+  await page.screenshot({ path: root + 'test-results/home-desktop.png', fullPage: true });
   pass('desktop arena loads real leaderboard and fits viewport');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await page.getByLabel('Email address').fill('neha@demo.com');
@@ -69,7 +69,7 @@ try {
   await page.getByRole('link', { name: 'My stats' }).click();
   await page.locator('.profile-chart').waitFor();
   await page.locator('.heatmap').waitFor();
-  await page.screenshot({ path: root + 'docs/validation/profile-desktop.png', fullPage: true });
+  await page.screenshot({ path: root + 'test-results/profile-desktop.png', fullPage: true });
   pass('profile charts, history, and keyboard heatmap render');
   await page.getByRole('link', { name: 'Practice', exact: true }).click();
   await page.getByRole('button', { name: 'Start practice' }).waitFor();
@@ -87,7 +87,7 @@ try {
     }),
   );
   assert.match(await countdownFilm.getAttribute('src'), /alpine-launch\.webp$/);
-  await page.screenshot({ path: root + 'docs/validation/cinematic-countdown.png' });
+  await page.screenshot({ path: root + 'test-results/cinematic-countdown.png' });
   await page.locator('.typing-input:enabled').waitFor({ timeout: 12000 });
   await page.evaluate(() => {
     window.cinematicMilestones = [];
@@ -128,7 +128,7 @@ try {
   await page.keyboard.type('~');
   await page.keyboard.press('Backspace');
   await page.keyboard.type(text.slice(0, 40), { delay: 110 });
-  await page.screenshot({ path: root + 'docs/validation/race-desktop.png', fullPage: true });
+  await page.screenshot({ path: root + 'test-results/race-desktop.png', fullPage: true });
   assert.ok((await page.locator('.sector-hud b').innerText()) !== '0%');
   await page.setViewportSize({ width: 390, height: 820 });
   const lineStart = await page.locator('.typing-view .letter').evaluateAll((letters) => {
@@ -163,7 +163,7 @@ try {
   });
   assert.ok(await caretVisible());
   pass('wrapped passage scrolls and keeps the caret visible after backspace');
-  await page.screenshot({ path: root + 'docs/validation/race-wrap-mobile.png' });
+  await page.screenshot({ path: root + 'test-results/race-wrap-mobile.png' });
   await page.setViewportSize({ width: 1440, height: 1080 });
   await page.keyboard.type(text.slice(lineStart), { delay: 110 });
   await page.locator('.results').waitFor({ timeout: 15000 });
@@ -181,7 +181,7 @@ try {
   await page.locator('.race-medal').waitFor();
   await page.waitForTimeout(350);
   assert.ok((await page.locator('.result-kpis').innerText()).includes('ACCURACY'));
-  await page.screenshot({ path: root + 'docs/validation/results-desktop.png', fullPage: true });
+  await page.screenshot({ path: root + 'test-results/results-desktop.png', fullPage: true });
   pass('practice countdown, real typing, correction, ghost, and verified result');
   await page.getByRole('link', { name: 'View saved session' }).click();
   await page.locator('.session-run-card').waitFor();
@@ -193,7 +193,7 @@ try {
   await page.locator('.session-history tbody .session-checkbox').nth(1).check();
   await page.locator('.session-comparison .run-1').waitFor();
   assert.equal(await page.locator('.session-run-card').count(), 2);
-  await page.screenshot({ path: root + 'docs/validation/sessions-desktop.png', fullPage: true });
+  await page.screenshot({ path: root + 'test-results/sessions-desktop.png', fullPage: true });
   const filtered = page.waitForResponse(
     (response) =>
       response.url().includes('/users/me/sessions?') && response.url().includes('type=practice'),
@@ -205,7 +205,7 @@ try {
     assert.ok(row.includes('Practice'));
   await page.setViewportSize({ width: 360, height: 800 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
-  await page.screenshot({ path: root + 'docs/validation/sessions-mobile.png', fullPage: true });
+  await page.screenshot({ path: root + 'test-results/sessions-mobile.png', fullPage: true });
   await page.setViewportSize({ width: 1440, height: 1080 });
   pass(
     'new race is saved in Sessions, survives reload, compares two runs, filters practice, and fits 360px',
@@ -243,7 +243,7 @@ try {
   }
   await phone.goto(base);
   await phone.locator('.podium-row').first().waitFor();
-  await phone.screenshot({ path: root + 'docs/validation/home-mobile.png', fullPage: true });
+  await phone.screenshot({ path: root + 'test-results/home-mobile.png', fullPage: true });
   await mobile.close();
   pass('360px layouts fit for arena, leaderboard, profile, create room, practice, submission');
   await page.goto(base);
@@ -257,13 +257,13 @@ try {
   await page.locator('.replay-controls').waitFor();
   await page.getByRole('button', { name: 'Play replay' }).click();
   await page.waitForTimeout(800);
-  await page.screenshot({ path: root + 'docs/validation/admin-replay.png', fullPage: true });
+  await page.screenshot({ path: root + 'test-results/admin-replay.png', fullPage: true });
   await page.getByRole('button', { name: 'Pause replay' }).waitFor();
   pass('admin opens and plays stored keystroke replay');
   assert.deepEqual(errors, []);
   pass('no browser runtime errors');
   writeFileSync(
-    root + 'docs/validation/browser-result.json',
+    root + 'test-results/browser-result.json',
     JSON.stringify({ date: new Date().toISOString(), checks, errors }, null, 2) + '\n',
   );
 } finally {
