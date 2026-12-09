@@ -35,4 +35,11 @@ Historical leaderboard records are synthetic seed fixtures. Test harness users a
 
 ## Submission items your team supplies
 
-The code and documentation are prepared locally. Add real team names/roll numbers, make each actual member's own reviewed contribution, publish only when you choose, configure any live hosting, and record the requested narrated demo. No fake commit history or public URLs have been generated.
+Add the team’s roll numbers and narrated demo to the submission. Use the live game and health URLs below for the hosted walkthrough.
+
+## Hosted multiplayer walkthrough
+
+1. Open the [backend health endpoint](https://typerace-p3-api.onrender.com/api/v1/health) and wait for `database: connected`.
+2. Open [TypeRace](https://p3-six-kohl.vercel.app/) with two separate browser profiles and sign in with different accounts.
+3. Create a private room in one profile. Join with the invite code in the other, then start from the host profile.
+4. Finish in both windows. Confirm the same passage, two results in the same room and a new multiplayer entry in each account’s Sessions history.
