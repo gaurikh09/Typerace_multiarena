@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: typerace-p3-api
+    name: typerace-api
     runtime: node
     plan: free
     region: singapore
@@ -11,7 +11,7 @@ services:
       - key: NODE_ENV
         value: production
       - key: CLIENT_URL
-        value: https://p3-six-kohl.vercel.app
+        sync: false
       - key: TRUST_PROXY
         value: '1'
       - key: JWT_SECRET
