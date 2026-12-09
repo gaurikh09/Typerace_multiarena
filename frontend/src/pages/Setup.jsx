@@ -10,6 +10,7 @@ export function CreateRoom() {
   const { session, toast, settings } = useApp(),
     navigate = useNavigate();
   const [mode, setMode] = useState('quotes'),
+    [durationMinutes, setDurationMinutes] = useState(null),
     [maxPlayers, setMaxPlayers] = useState(8),
     [busy, setBusy] = useState(false);
 
@@ -20,7 +21,7 @@ export function CreateRoom() {
       const room = await api('/rooms', {
         token: session.token,
         method: 'POST',
-        body: { mode, maxPlayers },
+        body: { mode, maxPlayers, durationMinutes },
       });
       navigate('/race/' + room.code);
     } catch (e) {
@@ -71,6 +72,7 @@ export function CreateRoom() {
             <div className="setup-number">PASSAGE MODE</div>
             <h2>What’s on the track?</h2>
             <ModeSelect value={mode} onChange={setMode} />
+            <PrivateRaceLength value={durationMinutes} onChange={setDurationMinutes} />
 
             <div className="setup-number">ROOM SIZE</div>
             <label className="field-heading">
@@ -103,6 +105,26 @@ export function CreateRoom() {
         </div>
       )}
     </div>
+  );
+}
+
+export function PrivateRaceLength({ value, onChange, disabled }) {
+  return (
+    <label className="field-heading">
+      Race length
+      <select
+        value={value ?? ''}
+        onChange={(e) => onChange(e.target.value ? Number(e.target.value) : null)}
+        disabled={disabled}
+      >
+        <option value="">Sprint</option>
+        {[2, 5, 7].map((minutes) => (
+          <option key={minutes} value={minutes}>
+            {minutes} minutes
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 

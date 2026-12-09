@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
   Copy,
@@ -22,6 +22,7 @@ import StartingLights from '../components/StartingLights.jsx';
 import RaceCinematic from '../components/RaceCinematic.jsx';
 import { prefersStillCinematics } from '../utils/alpineChapters.js';
 import { OPPONENT_COLORS } from '../utils/ranks.js';
+import { PrivateRaceLength } from './Setup.jsx';
 
 export default function Race() {
   const { code } = useParams(),
@@ -36,6 +37,15 @@ export default function Race() {
     [busy, setBusy] = useState(false);
   const clock = useClock(socket);
   const roomRef = useRef(null);
+  const applyRoomState = useCallback((next) => {
+    roomRef.current = next;
+    setRoom(next);
+    if (next.status === 'COUNTDOWN' || next.status === 'WAITING') {
+      setRun(null);
+      setResults(null);
+      setOwn(null);
+    }
+  }, []);
 
   useEffect(() => {
     if (!session) ensureGuest().catch((e) => setError(e.message));
@@ -49,15 +59,6 @@ export default function Race() {
   useEffect(() => {
     if (!socket) return;
     setError('');
-    const state = (r) => {
-      roomRef.current = r;
-      setRoom(r);
-      if (r.status === 'COUNTDOWN' || r.status === 'WAITING') {
-        setRun(null);
-        setResults(null);
-        setOwn(null);
-      }
-    };
     const start = (data) => setRun(data);
     const progress = (data) =>
       setRoom((r) =>
@@ -79,12 +80,16 @@ export default function Race() {
       toast('The host removed you from this room.');
       navigate('/');
     };
-    const join = () =>
+    const join = () => {
+      const current = roomRef.current;
+      if (current?.code === code && current.type === 'PRIVATE' && current.status === 'FINISHED')
+        return;
       emit(socket, 'room:join', { code })
-        .then(state)
+        .then(applyRoomState)
         .catch((e) => setError(e.message));
+    };
 
-    socket.on('room:state', state);
+    socket.on('room:state', applyRoomState);
     socket.on('race:start', start);
     socket.on('race:progress', progress);
     socket.on('race:result', setOwn);
@@ -94,7 +99,7 @@ export default function Race() {
     if (socket.connected) join();
 
     return () => {
-      socket.off('room:state', state);
+      socket.off('room:state', applyRoomState);
       socket.off('race:start', start);
       socket.off('race:progress', progress);
       socket.off('race:result', setOwn);
@@ -103,7 +108,7 @@ export default function Race() {
       socket.off('connect', join);
       socket.emit('room:leave', {});
     };
-  }, [socket, code, navigate, toast]);
+  }, [socket, code, navigate, toast, applyRoomState]);
 
   const isRunning = room?.status === 'RUNNING';
   const typing = useTyping({
@@ -134,12 +139,17 @@ export default function Race() {
   async function hostAction(event, data) {
     setBusy(true);
     try {
-      await emit(socket, event, data);
+      return await emit(socket, event, data);
     } catch (e) {
       toast(e.message);
     } finally {
       setBusy(false);
     }
+  }
+
+  async function rejoin() {
+    const next = await hostAction('room:join', { code });
+    if (next) applyRoomState(next);
   }
 
   async function copy() {
@@ -243,6 +253,7 @@ export default function Race() {
         }
       >
         <div className="room-meta">
+          {room.durationMinutes && <span className="badge">{room.durationMinutes} min</span>}
           <span className="connection">
             <span className={connected ? 'status-dot' : 'status-dot offline'} />
             {connected ? `${clock.rtt ?? '…'} ms` : 'Reconnecting'}
@@ -287,7 +298,7 @@ export default function Race() {
           length={run?.text.length || 1}
           ghost={run?.ghost}
           ghostPos={ghostPos}
-          endurance={!!room.enduranceMinutes}
+          endurance={!!room.enduranceMinutes || room.durationMinutes >= 5}
           localMotion={
             isRunning && run?.raceId === typing.motion.current.raceId ? typing.motion : null
           }
@@ -406,6 +417,11 @@ export default function Race() {
             value={room.mode}
             onChange={(mode) => hostAction('room:settings', { mode })}
           />
+          <PrivateRaceLength
+            value={room.durationMinutes}
+            onChange={(durationMinutes) => hostAction('room:settings', { durationMinutes })}
+            disabled={busy}
+          />
         </section>
       )}
 
@@ -457,6 +473,8 @@ export default function Race() {
           self={session?.user.id}
           resetSeconds={reset}
           tournamentCode={room.tournamentCode}
+          onRejoin={room.type === 'PRIVATE' ? rejoin : undefined}
+          rejoining={busy}
           practice={practice}
           onAgain={() => navigate('/practice')}
         />

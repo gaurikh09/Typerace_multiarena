@@ -1,3 +1,5 @@
+import { createHash, randomInt } from 'node:crypto';
+
 const sections = [
   'The highway was quiet when the crew left the service station. A pale stripe of dawn caught the tops of the hills, and the road ahead turned gently between stands of pine. The driver kept a steady pace past the first marker, watching the lane lines instead of the speedometer. A maintenance van waited on the shoulder with its lights on. Beyond it, the trees thinned and the valley opened wide enough to see a ribbon of water far below.',
   'The road dropped toward the river and straightened at the bridge. Steel arches rose above the lanes in pairs, and their reflections broke apart wherever the current met a pier. A narrow footpath ran behind the guardrail, empty except for a cyclist stopped to take a picture. On the opposite bank, a freight train passed behind a row of warehouses. The car crossed the last expansion joint and climbed a short ramp toward the outskirts of the city.',
@@ -13,6 +15,31 @@ export function enduranceText(minutes) {
     mode: 'quotes',
     difficulty: minutes === 3 ? 'medium' : 'hard',
     source: 'River City Endurance',
+    status: 'ACTIVE',
+    enduranceMinutes: minutes,
+  };
+}
+
+export function timedRoomText(minutes, mode, choices) {
+  const passages = choices.map(({ body }) => body);
+  const offset = randomInt(passages.length);
+  const parts = [];
+  let length = 0;
+  for (let index = 0; length < minutes * 450; index++) {
+    const part = passages[(offset + index) % passages.length];
+    parts.push(part);
+    length += part.length + 2;
+  }
+  const body = parts.join('\n\n');
+  return {
+    _id: createHash('sha256')
+      .update(JSON.stringify([minutes, mode, body]))
+      .digest('hex')
+      .slice(0, 24),
+    body,
+    mode,
+    difficulty: 'hard',
+    source: 'Private room endurance',
     status: 'ACTIVE',
     enduranceMinutes: minutes,
   };

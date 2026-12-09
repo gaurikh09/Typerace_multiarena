@@ -53,6 +53,7 @@ export const admin = (req, res, next) =>
     ? next(new ApiError(403, 'FORBIDDEN', 'Administrator access required.'))
     : next();
 export const modes = z.enum(['quotes', 'code', 'hinglish', 'numbers']);
+export const privateDuration = z.union([z.literal(2), z.literal(5), z.literal(7)]).nullable();
 export const textInput = z.object({
   body: z
     .string()

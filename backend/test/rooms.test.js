@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Arena } from '../src/realtime/rooms.js';
+import { Race } from '../src/models.js';
 function fixture() {
   const messages = [];
   const io = {
@@ -189,6 +190,35 @@ test('live WPM decays during a pause and finished WPM stays fixed', async (t) =>
     f.player.final = { netWpm: 12 };
     t.mock.timers.tick(3000);
     assert.equal(f.arena.snapshot(f.room).players[0].wpm, 12);
+  } finally {
+    f.arena.close();
+  }
+});
+
+test('a private time limit ranks partial runs and releases seats for a rematch', async (t) => {
+  t.mock.method(Race, 'findByIdAndUpdate', async () => {});
+  const f = fixture();
+  try {
+    f.room.durationMinutes = 2;
+    f.player.guest = true;
+    f.arena.io.sockets = { sockets: new Map([[f.socket.id, f.socket]]) };
+    await f.arena.keys(f.socket, {
+      raceId: f.room.raceId,
+      seq: 0,
+      keys: [{ k: 'a', t: 200 }],
+    });
+    await f.arena.finish(f.room, true);
+    const result = f.messages.find(({ event }) => event === 'race:results').data;
+    assert.equal(result.resetAt, null);
+    assert.equal(result.results[0].dnf, false);
+    assert.equal(result.results[0].place, 1);
+    assert.equal(result.results[0].timeMs, 120000);
+    assert.equal(f.room.status, 'WAITING');
+    assert.equal(f.room.players.size, 0);
+    assert.equal(f.socket.data.room, null);
+    await f.arena.join(f.socket, f.room);
+    assert.equal(f.room.players.size, 1);
+    assert.equal(f.room.durationMinutes, 2);
   } finally {
     f.arena.close();
   }

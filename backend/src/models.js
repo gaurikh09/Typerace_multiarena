@@ -80,6 +80,7 @@ const raceSchema = new Schema(
     startAt: Date,
     endedAt: Date,
     practice: Boolean,
+    durationMinutes: Number,
     participants: [participant],
   },
   options,
@@ -124,7 +125,13 @@ export const Flag = mongoose.model(
 export const PrivateRoom = mongoose.model(
   'Room',
   new Schema(
-    { code: { type: String, unique: true }, hostId: String, mode: String, maxPlayers: Number },
+    {
+      code: { type: String, unique: true },
+      hostId: String,
+      mode: String,
+      maxPlayers: Number,
+      durationMinutes: { type: Number, enum: [2, 5, 7] },
+    },
     options,
   ),
 );

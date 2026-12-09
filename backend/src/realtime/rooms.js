@@ -3,10 +3,10 @@ import { performance } from 'node:perf_hooks';
 import mongoose from 'mongoose';
 import { z } from 'zod';
 import { Text, Race, Keystroke, PersonalBest, Flag, PrivateRoom } from '../models.js';
-import { verifyToken, ApiError, modes } from '../middleware.js';
+import { verifyToken, ApiError, modes, privateDuration } from '../middleware.js';
 import { reconstruct, analyse } from '../services/scoring.js';
 import { config } from '../config.js';
-import { enduranceText } from '../services/endurance.js';
+import { enduranceText, timedRoomText } from '../services/endurance.js';
 import { Tournaments } from './tournaments.js';
 const objectId = z.string().regex(/^[a-f0-9]{24}$/i, 'Invalid record ID.');
 const batch = z.strictObject({
@@ -33,6 +33,11 @@ function liveWpm(room, player, now) {
   const words = player.result.typedChars / 5 - player.result.uncorrectedErrors;
   return Math.round(Math.max(0, words / minutes) * 10) / 10;
 }
+function durationMs(room) {
+  const minutes = room.durationMinutes || room.enduranceMinutes;
+  return minutes ? minutes * 60000 : undefined;
+}
+
 export class Arena {
   constructor(io) {
     this.io = io;
@@ -61,6 +66,7 @@ export class Arena {
       mode: r.mode,
       maxPlayers: r.maxPlayers,
       enduranceMinutes: r.enduranceMinutes,
+      durationMinutes: r.durationMinutes,
       tournamentCode: r.tournament?.code,
       status: r.status,
       startAt: r.startAt,
@@ -83,7 +89,7 @@ export class Arena {
   state(r) {
     this.io.to(r.code).emit('room:state', this.snapshot(r));
   }
-  async create(user, { mode = 'quotes', maxPlayers = 8, type = 'PRIVATE' } = {}) {
+  async create(user, { mode = 'quotes', maxPlayers = 8, type = 'PRIVATE', durationMinutes } = {}) {
     const code = randomBytes(5).toString('hex').slice(0, 6).toUpperCase();
     const r = {
       code,
@@ -91,12 +97,14 @@ export class Arena {
       hostId: user.id,
       mode,
       maxPlayers,
+      durationMinutes,
       status: 'WAITING',
       players: new Map(),
       createdAt: Date.now(),
     };
     this.rooms.set(code, r);
-    if (type === 'PRIVATE') await PrivateRoom.create({ code, hostId: user.id, mode, maxPlayers });
+    if (type === 'PRIVATE')
+      await PrivateRoom.create({ code, hostId: user.id, mode, maxPlayers, durationMinutes });
     return r;
   }
   async get(code) {
@@ -111,6 +119,7 @@ export class Arena {
           hostId: saved.hostId,
           mode: saved.mode,
           maxPlayers: saved.maxPlayers,
+          durationMinutes: saved.durationMinutes,
           status: 'WAITING',
           players: new Map(),
           createdAt: Date.now(),
@@ -161,7 +170,7 @@ export class Arena {
         text: r.text.body,
         textId: String(r.text._id),
         startAt: r.startAt,
-        durationMs: r.enduranceMinutes ? r.enduranceMinutes * 60000 : undefined,
+        durationMs: durationMs(r),
         restoredKeys: old?.keys || [],
         nextSeq: old?.nextSeq || 0,
         ghost: r.ghost,
@@ -211,7 +220,16 @@ export class Arena {
         }).lean();
         if (!choices.length)
           throw new ApiError(400, 'NO_TEXTS', 'No approved texts available in this mode.');
-        r.text = choices[Math.floor(Math.random() * choices.length)];
+        if (r.durationMinutes) {
+          const { _id, ...entry } = timedRoomText(r.durationMinutes, r.mode, choices);
+          r.text = await Text.findOneAndUpdate(
+            { _id },
+            { $setOnInsert: entry },
+            { upsert: true, returnDocument: 'after' },
+          ).lean();
+        } else {
+          r.text = choices[Math.floor(Math.random() * choices.length)];
+        }
       }
       r.ghost = null;
       if (ghost !== 'none' || (r.type === 'PUBLIC' && r.players.size === 1)) {
@@ -253,6 +271,7 @@ export class Arena {
         mode: r.mode,
         startAt: new Date(r.startAt),
         practice: r.type === 'PRACTICE',
+        durationMinutes: r.durationMinutes,
         participants: [],
       });
       this.state(r);
@@ -264,13 +283,13 @@ export class Arena {
             text: r.text.body,
             textId: String(r.text._id),
             startAt: r.startAt,
-            durationMs: r.enduranceMinutes ? r.enduranceMinutes * 60000 : undefined,
+            durationMs: durationMs(r),
             ghost: r.ghost,
           });
           this.state(r);
-          const maxMs = (r.enduranceMinutes || 5) * 60000;
+          const maxMs = durationMs(r) || 300000;
           r.safety = setTimeout(
-            () => this.finish(r).catch((e) => this.roomError(r, e)),
+            () => this.finish(r, !!r.durationMinutes).catch((e) => this.roomError(r, e)),
             Math.max(0, r.startAt + maxMs - Date.now()),
           );
         },
@@ -325,14 +344,14 @@ export class Arena {
     p.result = reconstruct(r.text.body, p.keys, Math.max(p.lastT, Date.now() - r.startAt - 250));
     if (p.result.finishT !== null && !p.pending.size) this.finishPlayer(r, p);
   }
-  finishPlayer(r, p, dnf = false) {
+  finishPlayer(r, p, dnf = false, elapsedMs) {
     if (p.final) return;
     clearTimeout(p.gapTimer);
     p.gapTimer = null;
     const result = reconstruct(
       r.text.body,
       p.keys,
-      Math.max(p.result?.finishT || 0, Date.now() - r.startAt - 250),
+      elapsedMs ?? Math.max(p.result?.finishT || 0, Date.now() - r.startAt - 250),
     );
     const trust = analyse(p.keys, result, p.signals, config.ceiling);
     const place = dnf
@@ -356,19 +375,28 @@ export class Arena {
     };
     p.trust = trust;
     this.io.to(p.socketId).emit('race:result', p.final);
-    if (!r.firstFinish && !dnf) {
+    if (r.status === 'RUNNING' && !r.durationMinutes && !r.firstFinish && !dnf) {
       r.firstFinish = Date.now();
       r.deadline = setTimeout(() => this.finish(r).catch((e) => this.roomError(r, e)), 120000);
     }
-    if ([...r.players.values()].every((x) => x.final))
+    if (r.status === 'RUNNING' && [...r.players.values()].every((x) => x.final))
       this.finish(r).catch((e) => this.roomError(r, e));
   }
-  async finish(r) {
+  async finish(r, timeExpired = false) {
     if (r.status !== 'RUNNING') return;
     // Switch state first to prevent re-entrant finalization while assigning DNF results.
     r.status = 'SAVING';
     clearTimeout(r.deadline);
     clearTimeout(r.safety);
+    if (timeExpired) {
+      const limit = durationMs(r);
+      const netChars = ({ result }) =>
+        Math.max(0, result.typedChars - 5 * result.uncorrectedErrors);
+      const active = [...r.players.values()]
+        .filter((p) => !p.final && p.connected && p.result?.pos > 0)
+        .sort((a, b) => netChars(b) - netChars(a) || b.result.pos - a.result.pos);
+      for (const p of active) this.finishPlayer(r, p, false, limit);
+    }
     for (const p of r.players.values()) if (!p.final) this.finishPlayer(r, p, true);
     r.results = [...r.players.values()]
       .map((p) => p.final)
@@ -409,12 +437,27 @@ export class Arena {
     }
     r.status = 'FINISHED';
     if (r.tournament) this.tournaments.complete(r);
-    r.resetAt = r.tournament ? null : Date.now() + 8000;
+    r.resetAt = r.tournament || r.type === 'PRIVATE' ? null : Date.now() + 8000;
     this.io
       .to(r.code)
       .emit('race:results', { raceId: r.raceId, results: r.results, resetAt: r.resetAt });
     this.state(r);
     if (r.tournament) return;
+    if (r.type === 'PRIVATE') {
+      for (const p of r.players.values()) {
+        clearTimeout(p.disconnectTimer);
+        const socket = this.io.sockets.sockets.get(p.socketId);
+        if (socket?.data.room !== r.code) continue;
+        socket.leave(r.code);
+        socket.data.room = null;
+      }
+      r.players.clear();
+      r.status = 'WAITING';
+      r.startAt = null;
+      r.raceId = null;
+      r.results = null;
+      return;
+    }
     r.timer = setTimeout(() => {
       r.status = 'WAITING';
       r.startAt = null;
@@ -601,26 +644,61 @@ export class Arena {
         const r = this.rooms.get(socket.data.room);
         if (!r || r.hostId !== socket.data.user.id || socket.data.user.role === 'GUEST')
           throw new ApiError(403, 'FORBIDDEN', 'Only the registered room host can start.');
-        if (r.tournament && [...r.players.values()].filter(({ connected }) => connected).length !== 2)
+        if (r.savingSettings)
+          throw new ApiError(
+            409,
+            'SETTINGS_PENDING',
+            'Wait for the room settings to finish saving.',
+          );
+        if (
+          r.tournament &&
+          [...r.players.values()].filter(({ connected }) => connected).length !== 2
+        )
           throw new ApiError(409, 'MATCH_NOT_READY', 'Wait for both tournament racers to join.');
         await this.start(r);
         return this.snapshot(r);
       });
-      on('room:settings', z.strictObject({ mode: modes }), async (data) => {
-        const r = this.rooms.get(socket.data.room);
-        if (
-          !r ||
-          r.tournament ||
-          r.hostId !== socket.data.user.id ||
-          r.status !== 'WAITING' ||
-          socket.data.user.role === 'GUEST'
-        )
-          throw new ApiError(403, 'FORBIDDEN', 'Only the host can change a waiting room.');
-        r.mode = data.mode;
-        if (r.type === 'PRIVATE') await PrivateRoom.updateOne({ code: r.code }, { mode: r.mode });
-        this.state(r);
-        return this.snapshot(r);
-      });
+      on(
+        'room:settings',
+        z
+          .strictObject({
+            mode: modes.optional(),
+            durationMinutes: privateDuration.optional(),
+          })
+          .refine((data) => Object.keys(data).length > 0, 'Choose a race setting.'),
+        async (data) => {
+          const r = this.rooms.get(socket.data.room);
+          if (
+            !r ||
+            r.tournament ||
+            r.hostId !== socket.data.user.id ||
+            r.status !== 'WAITING' ||
+            socket.data.user.role === 'GUEST'
+          )
+            throw new ApiError(403, 'FORBIDDEN', 'Only the host can change a waiting room.');
+          if (data.durationMinutes !== undefined && r.type !== 'PRIVATE')
+            throw new ApiError(
+              400,
+              'VALIDATION_ERROR',
+              'Only private rooms support a custom timer.',
+            );
+          if (r.savingSettings)
+            throw new ApiError(
+              409,
+              'SETTINGS_PENDING',
+              'Wait for the room settings to finish saving.',
+            );
+          r.savingSettings = true;
+          try {
+            if (r.type === 'PRIVATE') await PrivateRoom.updateOne({ code: r.code }, { $set: data });
+            Object.assign(r, data);
+            this.state(r);
+          } finally {
+            r.savingSettings = false;
+          }
+          return this.snapshot(r);
+        },
+      );
       on(
         'room:kick',
         z.strictObject({

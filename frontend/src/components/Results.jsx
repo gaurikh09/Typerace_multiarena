@@ -97,6 +97,8 @@ export default function Results({
   onAgain,
   raceId,
   tournamentCode,
+  onRejoin,
+  rejoining,
 }) {
   const { session, setAuthMode, settings } = useApp();
   const mine = results.find((p) => p.userId === self);
@@ -310,6 +312,11 @@ export default function Results({
           <button className="button primary small" onClick={onAgain}>
             <RotateCcw size={15} />
             Another run
+          </button>
+        ) : onRejoin ? (
+          <button className="button primary small" onClick={onRejoin} disabled={rejoining}>
+            <RotateCcw size={15} />
+            {rejoining ? 'Rejoining…' : 'Rejoin room'}
           </button>
         ) : tournamentCode ? (
           <Link className="button primary small" to={'/tournaments/' + tournamentCode}>

@@ -1,7 +1,17 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { Text } from '../models.js';
-import { auth, racer, wrap, ok, ApiError, modes, textInput, page } from '../middleware.js';
+import {
+  auth,
+  racer,
+  wrap,
+  ok,
+  ApiError,
+  modes,
+  privateDuration,
+  textInput,
+  page,
+} from '../middleware.js';
 export function catalogRoutes(arena) {
   const router = Router();
   router.post(
@@ -13,6 +23,7 @@ export function catalogRoutes(arena) {
         .object({
           mode: modes.default('quotes'),
           maxPlayers: z.number().int().min(2).max(8).default(8),
+          durationMinutes: privateDuration.optional(),
         })
         .parse(req.body);
       const room = await arena.create(req.user, input);

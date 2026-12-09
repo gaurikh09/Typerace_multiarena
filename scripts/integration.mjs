@@ -451,6 +451,28 @@ try {
 
   pass('saved sessions, filters, paging, charts, comparisons, and private access');
 
+  assert.equal(final.resetAt, null);
+  const rejoined = await send(s1, 'room:join', { code: room.code });
+  assert.equal(rejoined.status, 'WAITING');
+  assert.deepEqual(rejoined.players.map(({ userId }) => userId), [registered.user.id]);
+  await send(s2, 'room:join', { code: room.code });
+  await assert.rejects(send(s2, 'room:settings', { durationMinutes: 5 }), /Only the host/);
+  await assert.rejects(send(s1, 'room:settings', { durationMinutes: 3 }), /Invalid/);
+  for (const durationMinutes of [5, 7, 2]) {
+    await send(s1, 'room:settings', { durationMinutes });
+    const saved = await h.db.collection('rooms').findOne({ code: room.code });
+    assert.equal(saved.durationMinutes, durationMinutes);
+  }
+  const rematchStart = event(s1, 'race:start');
+  const rematchGuestStart = event(s2, 'race:start');
+  await send(s1, 'room:start');
+  const [rematchRun, opponentRematch] = await Promise.all([rematchStart, rematchGuestStart]);
+  assert.equal(rematchRun.durationMs, 120000);
+  assert.notEqual(rematchRun.raceId, r1.raceId);
+  assert.ok(rematchRun.text.length >= 900);
+  assert.equal(rematchRun.text, opponentRematch.text);
+  pass('private racers opt into the same room and start a new race with a shared timer');
+
   // 23. Logout and session invalidation
   await h.api('/auth/logout', {
     method: 'POST',
