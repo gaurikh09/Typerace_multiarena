@@ -24,7 +24,7 @@ Everyone in a multiplayer room gets the same passage when the countdown ends. Cl
 
 ## 4. Cross the finish line
 
-Complete the passage to finish. In multiplayer, racers who are still typing get up to two minutes after the first finisher, subject to the race's five-minute overall limit. A racer who runs out of time is marked **DNF** (Did Not Finish). If you disconnect during a race, rejoin within 15 seconds to resume.
+Complete the passage to finish. In multiplayer, racers who are still typing get up to two minutes after the first finisher, subject to the race's five-minute overall limit. A racer who runs out of time is marked **DNF** (Did Not Finish). If you disconnect during a race, reconnect within 15 seconds. Use the same signed-in account or the same browser tab for a guest race. The server restores the input it received before the disconnect.
 
 ## 5. Read your results
 
@@ -34,6 +34,10 @@ After solo practice, press **Tab**, then **Enter**, to return to the practice se
 
 Use the daily, weekly or all-time leaderboard to see eligible multiplayer scores. You need 10 completed, unflagged multiplayer races to qualify. Solo practice and guest runs don’t count toward that requirement.
 
-## 6. Play fair
+## 6. Adjust the race view
+
+Open **Preferences** to change the typing font size or turn key sounds on. Choose **Low** graphics if the 3D track feels slow. Low graphics uses the 2.5D track with the same typing and scoring rules.
+
+## 7. Play fair
 
 Type the passage yourself. Pasting text or using a typing script can flag the run for review. Flagged runs are excluded from leaderboard rankings and improvement metrics.
