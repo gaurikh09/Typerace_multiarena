@@ -1,0 +1,17 @@
+{
+  "date": "2026-12-09T16:00:15.976Z",
+  "checks": [
+    "desktop arena loads real leaderboard and fits viewport",
+    "sign in through the UI",
+    "profile charts, history, and keyboard heatmap render",
+    "wrapped passage scrolls and keeps the caret visible after backspace",
+    "animated tunnel, mountain and finish clips load in order during live play",
+    "practice countdown, real typing, correction, ghost, and verified result",
+    "new race is saved in Sessions, survives reload, compares two runs, filters practice, and fits 360px",
+    "theme preferences work",
+    "360px layouts fit for arena, leaderboard, profile, create room, practice, submission",
+    "admin opens and plays stored keystroke replay",
+    "no browser runtime errors"
+  ],
+  "errors": []
+}
