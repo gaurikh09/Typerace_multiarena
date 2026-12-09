@@ -1,6 +1,6 @@
 # Five-member ownership and handoff
 
-This is a **review and contribution plan**, not a claim that five people have already authored this code. Replace Member 1–5 with your real names and roll numbers. Each person should inspect, understand, improve, and commit their own contribution. No automatic commits or pushes have been made.
+Use this review checklist to prepare the five team walkthroughs. Record the people who reviewed each area and their roll numbers in the submission. Use GitHub history for the record of published changes.
 
 | Member   | Part                                           | Primary files                                                                                                                                                                                                                             | Review responsibility                                                                | Evidence to demonstrate                                                          |
 | -------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
@@ -30,7 +30,7 @@ The root lockfile, manifests, `frontend/src/styles.css`, `lib.jsx`, and shared c
 - They replace placeholders in team submission metadata only with real details.
 - They do not commit `.env`, `.data/`, dependency folders, or credentials for external services.
 
-There are no staged changes or generated attribution instructions. Your team controls the final repository history and when to publish it.
+Use the [project README](../README.md) to find the deployed game, its health endpoint and the source repository that drives the deployment.
 
 ## Sessions addition — Member 5
 
