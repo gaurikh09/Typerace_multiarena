@@ -1,6 +1,6 @@
 # How to play TypeRace
 
-[Open the arena](https://p3-six-kohl.vercel.app/) and choose a race mode.
+Choose a race mode from the arena home page.
 
 ## 1. Enter a race
 

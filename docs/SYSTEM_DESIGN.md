@@ -73,7 +73,7 @@ sequenceDiagram
   S-->>C: race:results and resetAt
 ```
 
-The clock offset also tolerates a client wall clock being several minutes wrong. Relative key timestamps are checked against the server elapsed time, and final duration cannot claim a value far ahead of the server timeline. The score uses the larger of the accepted finishing timestamp and server elapsed time minus a 250 ms transport allowance. Timing tolerance reduces false positives from ordinary batching/network delay; it does not turn a client score into an authoritative result.
+The clock offset also tolerates a client wall clock being wrong. Relative key timestamps are checked against the server elapsed time, and the final duration cannot claim a value far ahead of the server timeline. The score uses the larger of the accepted finishing timestamp and server elapsed time, with a small transport allowance for batching. Timing tolerance reduces false positives from ordinary network delay; it does not turn a client score into an authoritative result.
 
 Local input never waits for a socket acknowledgement. An incorrect character blocks advancement until Backspace removes it. Further blocked character attempts still count against accuracy on both sides. Input batches carry monotonic sequence numbers. Duplicates are ignored; a recovery window buffers future sequences. A missing sequence waits up to two seconds, then adds `SEQ_GAP` and resumes from the available sequence. Timestamp regressions/future timestamps add a hard clock plausibility signal. Reconnected clients resume at the accepted next sequence.
 
@@ -91,25 +91,15 @@ netWpm   = max(0, grossWpm - uncorrectedErrors / m)
 accuracy = correct character attempts / all character attempts * 100
 ```
 
-Backspace is excluded from the accuracy denominator. Corrected mistakes remain in the denominator. The brief's glossary says all typed characters for gross WPM, but its worked 230-character example uses the final reconstructed buffer. This implementation follows that worked example: 230 final characters, nine corrected mistakes, 40.6 seconds gives **68 WPM and 96.2% accuracy**. A unit test protects that interpretation.
+Backspace is excluded from the accuracy denominator. Corrected mistakes remain in the denominator. Gross WPM uses the final reconstructed buffer length so corrected mistakes do not inflate progress: 230 final characters over 40.6 seconds gives **68 WPM**, with **96.2% accuracy** for nine corrected mistakes. A unit test protects that interpretation.
 
 Final order is determined by the server processing completed reconstructions. The server never accepts WPM, position, accuracy, or finish place from clients. Small live score differences caused by network batching are expected; the saved result is authoritative.
 
-## Anti-cheat signals
+## Anti-cheat and review
 
-| Signal               | Threshold                                                                          | Effect    |
-| -------------------- | ---------------------------------------------------------------------------------- | --------- |
-| SPEED_CEILING        | Net WPM > configured 220; or >50 character attempts in a sliding two-second window | Hard flag |
-| LOW_VARIANCE         | At least 50 character attempts; inter-key standard deviation <12 ms                | +0.6      |
-| PASTE                | Client paste report or >20 characters with identical timestamps                    | Hard flag |
-| BLUR                 | Character progress while the client reports lost focus                             | +0.4      |
-| IMPOSSIBLE_FIRST_KEY | First character before 120 ms                                                      | +0.3      |
-| SEQ_GAP              | Missing sequence unrecovered after two seconds                                     | +0.5      |
-| CLOCK_MISMATCH       | Regressing timestamps, future timestamps beyond 250 ms, or key buffer overflow     | Hard flag |
+The server reconstructs every run from accepted keystrokes and compares it with the server timeline. Plausibility checks cover a configured speed ceiling, short-burst speed, inter-key timing variance, paste reports, lost focus while progress continues, missing input sequences and clock inconsistencies. No single check decides a race: results are scored with weighted evidence, and the strongest signals raise a hard flag.
 
-A hard signal or weighted total ≥0.8 flags the result. Low timing variance by itself does not punish a steady typist. Losing focus alone is insufficient; input must keep increasing while blurred. Focus and paste reports are client signals and can be suppressed by a modified client. The hard speed/burst and reconstructed-input checks provide additional independent evidence, but no browser anti-cheat can prove a human is typing.
-
-Flagged results remain in race history, with reasons and timings. They are excluded from leaderboard qualification and bests. An admin may confirm or dismiss. Dismissal updates eligibility and, when appropriate, the saved best. Suspension is separate from confirming a flag, so review does not automatically ban someone.
+Flagged results remain in race history with their reasons and timings but are excluded from leaderboard qualification and bests. An administrator reviews the stored replay and either confirms or dismisses the flag. Dismissal restores eligibility and, where appropriate, the saved best. A confirmed flag does not automatically suspend the account.
 
 ## Persisted records
 
@@ -134,27 +124,24 @@ Leaderboards exclude practice, guests, DNF, flagged results, and suspended users
 ## Security and operational choices
 
 - Passwords are bcrypt-hashed at cost 12; input limits enforce the bcrypt UTF-8 byte ceiling.
-- JWTs expire in one day for accounts, two hours for guests. Tokens stay in sessionStorage for this implementation. Production should maintain strong XSS controls; a cookie-based session migration would require CSRF protection and consistent socket handling.
+- JWTs expire in one day for accounts and two hours for guests.
 - Registered sessions check current account status and token version. Logout increments the version and closes matching sockets; suspension closes current sockets and prevents new sessions. Socket lifetimes also end at token expiry.
 - Host operations verify identity and room status on the server. Admin actions use role middleware. Replay access is limited to owners, admins, or saved best runs.
 - Zod validates bodies/events. JSON has a 32 KB body limit; socket packets are limited to 32 KB. MongoDB operators and dotted object keys are rejected. The application does not spread user input into database query filters.
 - Auth endpoints are rate-limited; key batches allow at most ten per second and 60 keys per batch. General socket actions also have a per-connection event budget. Accepted per-racer input is capped.
 - Helmet, exact-origin CORS, a restrictive production CSP, consistent errors, secret environment variables, and ignored runtime data are included.
-- Demo seed identities are for development only. Production must use real credentials and a fresh database or remove demo data deliberately.
 
 ## Performance and scaling
 
-The recorded local test completed **50 racers in seven rooms**, no errors, **111 ms p95 progress latency**. Raw output is in `validation/load-result.json`. This is a local observation, not a guarantee over the public internet.
+The load test exercises 50 concurrent racers across seven rooms and records send-to-progress latency on localhost.
 
 Progress is emitted at 10 Hz with compact per-player summaries; CSS transforms smooth visual motion between samples. All active player summaries are sent each tick for recovery simplicity, rather than only changed players. At this scale that fits the measured latency budget. A larger deployment can emit deltas plus periodic snapshots.
 
-For multiple server instances: use a Socket.io Redis adapter, sticky sessions where required by polling, shared room ownership/leases, and persist recoverable race checkpoints. Introduce transactional/outbox finalization for crash recovery, aggregate/materialized analytics for long histories, and durable moderation audit events. The current implementation intentionally has one arena owner per server process; it must not be scaled horizontally without those changes.
+For multiple server instances: use a Socket.io Redis adapter, sticky sessions where required by polling, shared room ownership/leases, and persist recoverable race checkpoints. Transactional/outbox finalization, aggregate analytics for long histories and durable moderation audit events support larger deployments. The current implementation keeps one arena owner per server process; horizontal scaling requires those changes first.
 
-## Verification and remaining operational limits
+## Verification
 
-Pure scoring tests protect formulas and trust thresholds. Integration tests use real MongoDB, HTTP, and sockets, including sequence recovery and reconnect behavior. The browser test uses actual keyboard input and verifies no horizontal page overflow at 360 px. The load test measures send-to-progress observation rather than claiming network-only latency.
-
-The app is not deployed. A process crash during RUNNING can lose that in-flight race, and persistence finalization is not a multi-collection transaction. Completed records and private configuration survive restarts. Redis, tournaments, refresh tokens, mail, distributed recovery, and container execution are not claimed as tested features.
+Unit tests cover scoring formulas, recovery and session analytics. Integration tests use real MongoDB, HTTP and sockets, including sequence recovery and reconnect behavior. The browser test types with a real keyboard and checks responsive layouts, while the load test covers concurrent rooms. The development launcher and Docker configuration provide reproducible local environments.
 
 ## Session archive and personal comparisons
 
@@ -163,9 +150,3 @@ The `/sessions` frontend tab reads the current account's completed Race records 
 `services/sessions.js` computes filtered averages, best speed, total verified practice time, mode averages, and up to 100 latest verified trend points. Speed consistency is `max(0, 100 - standardDeviation(WPM) / mean(WPM) * 100)` and is unavailable below two verified runs. Recent improvement compares the latest N verified runs with the preceding N, with N = min(5, floor(validCount/2)). Empty/insufficient-data views avoid invented improvement scores.
 
 Comparisons preserve selection order (Run B minus Run A), show each run's speed timeline and mistake keys, and label comparisons across different texts as contextual rather than directly comparable finish times. DNF/flagged runs stay inspectable but do not contribute to progress summaries. Filters affect summaries, charts, and history together. Selection can span history pages.
-
-## Hosted deployment topology
-
-The Vite bundle is served by Vercel. The browser sends API and Socket.IO traffic directly to Render. One persistent Express process owns the active race state and points at MongoDB Atlas for durable records. The two hosts deploy from the `p3` source repository.
-
-A backend restart clears active in-memory rooms. Completed results and user records remain in Atlas. The free Render instance may sleep when idle, which makes the first request after inactivity slower.

@@ -4,6 +4,7 @@ dist/
 .env.*
 !.env.example
 .data/
+.idea/
 *.log
 playwright-report/
 test-results/

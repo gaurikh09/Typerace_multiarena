@@ -3,5 +3,4 @@
 .git
 .data
 **/.env
-docs/validation
-work
+test-results

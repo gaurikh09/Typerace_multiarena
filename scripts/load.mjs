@@ -96,8 +96,8 @@ try {
     ackP95Ms: percentile(keyAcks, 0.95),
     elapsedSeconds: Math.round((Date.now() - started) / 1000),
   };
-  mkdirSync(root + 'docs/validation', { recursive: true });
-  writeFileSync(root + 'docs/validation/load-result.json', JSON.stringify(report, null, 2) + '\n');
+  mkdirSync(root + 'test-results', { recursive: true });
+  writeFileSync(root + 'test-results/load-result.json', JSON.stringify(report, null, 2) + '\n');
   console.log(JSON.stringify(report, null, 2));
   assert.equal(finished, 50);
   assert.equal(errors, 0);
