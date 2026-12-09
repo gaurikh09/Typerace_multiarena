@@ -27,7 +27,9 @@ Run `npm run dev` and open `http://127.0.0.1:5173`.
 
 ## Browser automation
 
-With the seeded development app running, `npm run test:browser` drives the interface and saves screenshots. On machines without Chrome/Edge or a Playwright Chromium installation, run `npx playwright install chromium` first. The browser test types a real paragraph with a corrected mistake and checks the verified result.
+Start the seeded development app with `npm run dev` in one terminal. From the repository root in a second terminal, run `npm run test:browser`. The suite defaults to `http://127.0.0.1:5173`. Set `TEST_BASE_URL` if the local app runs at a different URL or `TEST_BROWSER_PATH` to select a browser executable. If no compatible browser is installed, run `npx playwright install chromium` first.
+
+The suite uses the seeded local racer and admin accounts. Use the hosted multiplayer walkthrough below to verify the public game with accounts registered there.
 
 ## Distinguish fixtures from live behavior
 
