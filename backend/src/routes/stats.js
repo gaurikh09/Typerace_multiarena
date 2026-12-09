@@ -1,12 +1,20 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { rateLimit } from 'express-rate-limit';
 import { User, Race, Keystroke, PersonalBest } from '../models.js';
 import { auth, racer, wrap, ok, ApiError, modes, page } from '../middleware.js';
 import { publicUser, finishedFilter } from './shared.js';
 export function statsRoutes() {
   const router = Router();
+  const statsLimit = rateLimit({
+    windowMs: 15 * 60000,
+    limit: 120,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+  });
   router.get(
     '/races/:id',
+    statsLimit,
     wrap(async (req, res) => {
       const race = await Race.findOne({ _id: req.params.id, ...finishedFilter })
         .select('-participants.keyStats')
@@ -17,6 +25,7 @@ export function statsRoutes() {
   );
   router.get(
     '/races/:id/replay/:userId',
+    statsLimit,
     auth,
     racer,
     wrap(async (req, res) => {
@@ -34,6 +43,7 @@ export function statsRoutes() {
   );
   router.get(
     '/users/me/weak-keys',
+    statsLimit,
     auth,
     racer,
     wrap(async (req, res) => {
@@ -55,6 +65,7 @@ export function statsRoutes() {
   );
   router.get(
     '/users/:username/stats',
+    statsLimit,
     wrap(async (req, res) => {
       const user = await User.findOne({ username: req.params.username });
       if (!user) throw new ApiError(404, 'NOT_FOUND', 'Racer not found.');
@@ -92,6 +103,7 @@ export function statsRoutes() {
   );
   router.get(
     '/leaderboard',
+    statsLimit,
     wrap(async (req, res) => {
       const period = z
         .enum(['daily', 'weekly', 'all-time'])

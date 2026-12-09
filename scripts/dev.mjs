@@ -45,9 +45,7 @@ const children = [
     stdio: 'inherit',
   }),
 ];
-console.log(
-  '\nOpen http://127.0.0.1:5173 · demo password: ' + (env.DEMO_PASSWORD || 'DemoRace@123'),
-);
+console.log('\nOpen http://127.0.0.1:5173');
 let stopping = false;
 async function stop(code = 0) {
   if (stopping) return;
