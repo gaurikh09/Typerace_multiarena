@@ -30,7 +30,9 @@ Complete the passage to finish. In multiplayer, racers who are still typing get 
 
 The server reconstructs the race from your keystrokes and calculates net words per minute (WPM), accuracy and finish order. Corrected mistakes still count toward accuracy. Sign in before racing to save your runs, then open **Sessions** to compare speed, accuracy and missed keys across attempts.
 
-You need 10 completed, unflagged multiplayer races to qualify for the leaderboard.
+After solo practice, press **Tab**, then **Enter**, to return to the practice setup for another run.
+
+Use the daily, weekly or all-time leaderboard to see eligible multiplayer scores. You need 10 completed, unflagged multiplayer races to qualify. Solo practice and guest runs don’t count toward that requirement.
 
 ## 6. Play fair
 
