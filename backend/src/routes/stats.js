@@ -8,7 +8,9 @@ export function statsRoutes() {
   router.get(
     '/races/:id',
     wrap(async (req, res) => {
-      const race = await Race.findById(req.params.id).select('-participants.keyStats').lean();
+      const race = await Race.findOne({ _id: req.params.id, ...finishedFilter })
+        .select('-participants.keyStats')
+        .lean();
       if (!race) throw new ApiError(404, 'NOT_FOUND', 'Race not found.');
       ok(res, race);
     }),
