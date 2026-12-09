@@ -1,0 +1,157 @@
+
+> typerace-multiarena@1.0.0 check
+> node scripts/check.mjs
+
+
+Checking: lint
+
+> typerace-multiarena@1.0.0 lint
+> eslint .
+
+
+Checking: test
+
+> typerace-multiarena@1.0.0 test
+> node --test backend/test/*.test.js
+
+TAP version 13
+# (node:5820) ExperimentalWarning: The MockTimers API is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: out-of-order input is recovered without a sequence flag; duplicates do not advance
+ok 1 - out-of-order input is recovered without a sequence flag; duplicates do not advance
+  ---
+  duration_ms: 3.6533
+  type: 'test'
+  ...
+# Subtest: missing batch waits two seconds before resuming with a signal
+ok 2 - missing batch waits two seconds before resuming with a signal
+  ---
+  duration_ms: 0.7796
+  type: 'test'
+  ...
+# Subtest: reconnect restores input, next sequence, and the same server start
+ok 3 - reconnect restores input, next sequence, and the same server start
+  ---
+  duration_ms: 0.7157
+  type: 'test'
+  ...
+# Subtest: disconnect grants fifteen seconds then DNF and passes host
+ok 4 - disconnect grants fifteen seconds then DNF and passes host
+  ---
+  duration_ms: 0.5817
+  type: 'test'
+  ...
+# Subtest: key validation, sequence window, and batch limits are enforced
+ok 5 - key validation, sequence window, and batch limits are enforced
+  ---
+  duration_ms: 2.4233
+  type: 'test'
+  ...
+# Subtest: matches the 230-character, 40.6-second example in the brief
+ok 6 - matches the 230-character, 40.6-second example in the brief
+  ---
+  duration_ms: 2.0391
+  type: 'test'
+  ...
+# Subtest: error stop requires backspace and keeps corrected errors in accuracy
+ok 7 - error stop requires backspace and keeps corrected errors in accuracy
+  ---
+  duration_ms: 0.155
+  type: 'test'
+  ...
+# Subtest: unfinished errors reduce net WPM; backspace at start is harmless
+ok 8 - unfinished errors reduce net WPM; backspace at start is harmless
+  ---
+  duration_ms: 0.1698
+  type: 'test'
+  ...
+# Subtest: an empty run is finite and cannot invent progress
+ok 9 - an empty run is finite and cannot invent progress
+  ---
+  duration_ms: 0.1445
+  type: 'test'
+  ...
+# Subtest: 400 WPM bot is hard flagged
+ok 10 - 400 WPM bot is hard flagged
+  ---
+  duration_ms: 0.6391
+  type: 'test'
+  ...
+# Subtest: low variance alone is a weak signal, not an automatic ban
+ok 11 - low variance alone is a weak signal, not an automatic ban
+  ---
+  duration_ms: 0.2837
+  type: 'test'
+  ...
+# Subtest: paste and timestamp tampering hard flag; focus loss alone does not
+ok 12 - paste and timestamp tampering hard flag; focus loss alone does not
+  ---
+  duration_ms: 0.1908
+  type: 'test'
+  ...
+# Subtest: human rhythm is not flagged
+ok 13 - human rhythm is not flagged
+  ---
+  duration_ms: 0.2283
+  type: 'test'
+  ...
+1..13
+# tests 13
+# suites 0
+# pass 13
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 867.4306
+
+Checking: build
+
+> typerace-multiarena@1.0.0 build
+> npm run build -w frontend
+
+
+> @typerace/client@1.0.0 build
+> vite build
+
+vite v6.4.6 building for production...
+transforming...
+✓ 2245 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                       0.68 kB │ gzip:   0.40 kB
+dist/assets/index-ChDpzMbr.css       40.97 kB │ gzip:   8.57 kB
+dist/assets/SubmitText-bC8auFeX.js    2.44 kB │ gzip:   1.21 kB
+dist/assets/Setup-JN_kEyWL.js         4.12 kB │ gzip:   1.92 kB
+dist/assets/Stats-CfXTrqPu.js         9.93 kB │ gzip:   3.45 kB
+dist/assets/Admin-DL-UFgsP.js        10.31 kB │ gzip:   3.56 kB
+dist/assets/Race-C1ynDSXR.js         18.21 kB │ gzip:   6.80 kB
+dist/assets/index-v3N1r252.js       337.23 kB │ gzip: 106.21 kB
+dist/assets/LineChart-CQGz9NZE.js   416.16 kB │ gzip: 120.29 kB
+✓ built in 5.30s
+
+Checking: test:integration
+
+> typerace-multiarena@1.0.0 test:integration
+> node scripts/integration.mjs
+
+PASS real backend and MongoDB start
+PASS server rejects invalid registration
+PASS registration, hashed login, duplicate and wrong-password errors
+PASS role and session checks protect REST
+PASS guest permissions enforced
+PASS text submissions enter review; admin controls status
+PASS private rooms, capacities, and host authorization
+PASS synchronized countdown; text hidden until start; early input rejected
+PASS live key batches produce server scores; 400 WPM bot flagged
+PASS race results persisted to MongoDB
+PASS admin flags and real keystroke replay
+PASS flagged run excluded from leaderboard
+PASS admin dismissal updates result eligibility
+PASS profiles, trends, and per-key statistics
+PASS logout invalidates server-side session
+PASS suspension invalidates access
+
+16 integration checks passed.
+
+All project checks passed.

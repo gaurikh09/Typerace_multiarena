@@ -1,63 +1,61 @@
 # TypeRace | Multiplayer Typing Arena
 
-Race a friend through the same passage, chase your fastest recorded run, or find out which keys keep slowing you down. TypeRace turns typing progress into a live car race and saves signed-in racers’ results for comparison after the finish.
+TypeRace turns a shared typing passage into a live car race. Up to eight players can race in one room. The server verifies scores from keystrokes and saves signed-in players’ results for replay and comparison.
 
-**Project status.** The application has been built locally. This repository starts with the project overview. The five-person team will publish the source in separate contributions. The setup and test commands below apply to the full source tree.
+## Play online
 
-## On the starting grid
-
-| Mode | How it works |
+| Service | Link |
 | --- | --- |
-| Quick race | Join a public room as a guest or a signed-in racer. Up to eight players share a countdown and receive the passage at the start. |
-| Private room | Create a room and share its six-character code. The host chooses the text mode and starts the race. |
-| Solo practice | Race at your own pace. When a recorded run is available, add a ghost to see where you gain or lose ground. |
+| Game · Vercel | [Play TypeRace](https://p3-six-kohl.vercel.app/) |
+| API · Render | [Health check](https://typerace-p3-api.onrender.com/api/v1/health) |
+| Deployed source | [gaurikh09/p3](https://github.com/gaurikh09/p3) |
+| API reference | [REST routes and Socket.IO events](docs/API.md) |
 
-In the chase view, each car follows its racer’s progress through the passage. A mistake holds your position until you correct it. The server reconstructs the run from keystrokes and calculates net words per minute (WPM), accuracy, elapsed time and finish order.
+This repository contains the team’s source. The live Vercel and Render deployments build from the linked `p3` repository.
 
-## After the finish
+## Race modes
 
-Open **Sessions** from a signed-in account to revisit practice and multiplayer runs. Select two runs to compare their speed curves, accuracy and most frequently missed keys. Filter by text mode or race type to compare similar passages. Flagged and unfinished runs stay in history and are excluded from improvement metrics.
+See the [player guide](GAME_RULES.md) for typing controls, race limits, reconnecting and leaderboard eligibility.
 
-Daily, weekly and all-time leaderboards track eligible multiplayer scores. Administrators can review flagged replays and moderate submitted passages.
+- **Quick race** joins a public room as a guest or a signed-in racer. Everyone types the same passage after a shared countdown.
+- **Private room** lets a signed-in host create a room, share its six-character code and start the race.
+- **Solo practice** offers sprints and 3- or 5-minute Endurance runs. Endurance takes drivers along a curved highway, over a river bridge and into downtown. Practice can use a recorded ghost when one is available.
+
+The player’s car reacts to the first correct keystroke, picks up speed as typing gets faster and eases to a stop over about 2.5 seconds when typing pauses. Correct a mistake with Backspace to keep progressing. Passages include English quotes, code, Hinglish, and numbers and symbols.
+
+## Results and moderation
+
+**Sessions** shows saved practice and multiplayer runs for signed-in racers. Compare two runs by speed, accuracy and missed keys. The leaderboard requires 10 completed, unflagged multiplayer races. Admins can review flagged runs with keystroke replay and moderate submitted passages.
+
+## Production hosting
+
+| Layer | What it runs |
+| --- | --- |
+| Vercel | React and Vite frontend. The build outputs `frontend/dist` and serves client routes such as `/race/:code`. |
+| Render | Express REST API and a single Socket.IO server. It manages matchmaking, countdowns, reconnects, live progress and scoring. |
+| MongoDB Atlas | Singapore database for accounts, passages, results and replays. The Render database user can read and write the `typerace` database. |
+
+The Vercel Production setting `VITE_API_URL` points to the public Render origin. Render stores `MONGO_URI` and `JWT_SECRET` as private environment variables and uses `CLIENT_URL` for the allowed frontend origin. The backend seeds the built-in passages at startup. The Render free service can take longer to respond after inactivity.
 
 ## Run locally
 
-Use Node.js **22.13 or later** and npm **10 or later**. From the directory containing the root package.json, run:
+Use Node.js **22.13+** and npm **10+**. Clone the team repository and run the development launcher from the root:
 
 ~~~sh
+git clone https://github.com/gaurikh09/Typerace_multiarena.git
+cd Typerace_multiarena
 npm ci
 npm run dev
 ~~~
 
-Open **http://127.0.0.1:5173**. The API listens on port **5000**. The development launcher starts both workspaces and a local MongoDB process, then seeds an empty database. The first run needs internet access for the MongoDB binary. Local data persists in `.data/mongo/` between restarts.
+Open [localhost:5173](http://127.0.0.1:5173/). The development launcher starts Vite, the API on port 5000 and local MongoDB. It seeds an empty local database and stores data in `.data/mongo/`.
 
-For a quick walkthrough, register a racer account. Open **Practice**, finish a passage, then choose **View saved session** to inspect the run.
-
-## How the project fits together
-
-| Directory | Responsibility |
-| --- | --- |
-| `frontend/` | React and Vite client for matchmaking, the race view, typing input, results and session charts |
-| `backend/` | Express REST API, Socket.IO race rooms, scoring and MongoDB persistence |
-| `scripts/` | Local launcher, integration checks, browser walkthrough and load tests |
-| `docs/` | System design, API and socket contracts, evaluation guide and team handoff |
-
-Socket.IO carries countdowns, keystroke batches and live progress. The backend owns the live room state and finalizes scores. Completed race records in MongoDB power the Sessions tab, profiles and rankings.
-
-## Verification
+## Verify the project
 
 | Command | Coverage |
 | --- | --- |
-| `npm run check` | Lint, backend unit tests, production frontend build and integration tests |
-| `npm run test:load` | Concurrent racers against an isolated backend and database |
-| `npm run test:browser` | Sign-in, practice, saved sessions, comparisons and responsive layouts. Run against the seeded development app in a second terminal. |
+| `npm run check` | Lint, backend unit tests, frontend production build and integration tests |
+| `npm run test:load` | Concurrent racers against an isolated backend |
+| `npm run test:browser` | Browser walkthrough against a running, seeded dev app |
 
-For browser checks, use Chrome or Edge on Windows, or install Chromium with `npx playwright install chromium`.
-
-## Five-part contribution plan
-
-1. **Frontend foundation** — Navigation, sign-in, guest entry and the arena home.
-2. **Race experience** — Countdown, keyboard input, chase view, ghosts and results.
-3. **Identity and storage** — Authentication, permissions, database models and passage catalog.
-4. **Realtime engine** — Room lifecycle, reconnection, scoring and race validation.
-5. **Analytics and verification** — Saved sessions, comparisons, moderation, system design and end-to-end checks.
+A live two-player race was verified from separate browser sessions. Both players received the same passage over WebSockets, finished, and saw results saved under the same race ID. Live API checks covered auth, rooms, passages, race results, replay, profile stats and session comparison. Admin moderation was exercised in the local integration suite.
