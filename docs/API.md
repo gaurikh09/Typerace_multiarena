@@ -53,7 +53,7 @@ Every client-request event accepts a callback. Success is `{success:true,data}`;
 | Client → server | `race:keys`      | `{raceId,seq,keys:[{k,t}]}` → accepted next sequence; `k` is a character or `Backspace`, `t` is relative server-synchronized milliseconds |
 | Client → server | `race:signal`    | `{type:paste                                                                                                                              | blur     | focus}` → anti-cheat evidence |
 | Server → client | `room:state`     | `{code,type,hostId,mode,maxPlayers,status,startAt,raceId,players,resetAt}`; no selected text body during countdown                        |
-| Server → client | `race:start`     | `{raceId,text,textId,startAt,ghost?}`; reconnect also includes `{restoredKeys,nextSeq}`                                                   |
+| Server → client | `race:start`     | `{raceId,text,textId,startAt,durationMs?,ghost?}`; reconnect also includes `{restoredKeys,nextSeq}`                                                   |
 | Server → client | `race:progress`  | `{serverNow,players:[{userId,pos,wpm,done,connected,place,dnf}]}` at 10 Hz                                                                |
 | Server → client | `race:result`    | Own `{userId,username,place,netWpm,grossWpm,acc,timeMs,dnf,flagged,reasons,keyStats,wpmSeries}`                                           |
 | Server → client | `race:results`   | `{raceId,results,resetAt}` after persistence completes                                                                                    |
@@ -85,3 +85,9 @@ socket.on('race:start', ({ raceId, text, startAt }) => {
 - `GET /users/me/sessions/compare?ids=<raceId>[,<raceId>]`: one or two owned, completed sessions. Returns only the current racer's metrics, per-second WPM series, key mistakes, and saved text. A missing/unowned race returns 404; malformed IDs return 400; guests are denied.
 
 Race records are the canonical session storage; no extra session write or migration is required. Session details and comparisons are private even though existing profile summaries and race standings are public.
+
+## Endurance practice
+
+A signed-in racer can send `practice:start` with `{ mode: 'quotes', enduranceMinutes: 3, ghost: 'none' }`. The server accepts `3` or `5` for `enduranceMinutes` and chooses the built-in English passage for that length. Omit `enduranceMinutes` for a sprint. With Endurance selected, the server chooses the passage even if the request includes `textId`.
+
+The room snapshot includes `enduranceMinutes`. The `race:start` event includes `durationMs`, also on reconnect. The countdown timer is based on the shared `startAt` timestamp. Compute the race deadline as `startAt + durationMs` using the synchronized server clock.
